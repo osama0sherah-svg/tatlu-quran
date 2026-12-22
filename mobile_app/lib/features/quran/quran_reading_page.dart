@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
+import '../search/search_page.dart';
 import 'ayah_sheet.dart';
 
 class QuranReadingPage extends StatefulWidget {
@@ -121,6 +122,14 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         );
       },
     );
+  }
+
+  Future<void> _openSearch() async {
+    final page = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(builder: (_) => const SearchPage()),
+    );
+    if (page != null) _goToPage(page);
   }
 
   Future<void> _askPage() async {
@@ -264,6 +273,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
+          IconButton(
+            tooltip: 'بحث',
+            icon: const Icon(Icons.search),
+            onPressed: _openSearch,
+          ),
           IconButton(
             tooltip: 'تصغير الخط',
             icon: const Icon(Icons.text_decrease),
