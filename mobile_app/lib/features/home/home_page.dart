@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../more/more_tab_page.dart';
 import '../quran/quran_tab_page.dart';
-import '../quran/mushaf_page.dart';
+import '../saved/saved_tab_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -22,6 +23,13 @@ class _ServiceItem {
 class _HomePageState extends State<HomePage> {
   int _currentTab = 0;
 
+  static const List<String> _titles = [
+    'تَتْلُو',
+    'القرآن الكريم',
+    'المحفوظات',
+    'المزيد',
+  ];
+
   static const List<_ServiceItem> _services = [
     _ServiceItem('المصحف', 'القراءة بالرسم العثماني', Icons.menu_book_rounded),
     _ServiceItem('التلاوات', 'الاستماع والتنزيل', Icons.headphones_rounded),
@@ -33,9 +41,7 @@ class _HomePageState extends State<HomePage> {
 
   void _openService(String name) {
     if (name == 'المصحف') {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const QuranTabPage()),
-      );
+      setState(() => _currentTab = 1);
       return;
     }
     _showComingSoon(name);
@@ -53,9 +59,9 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'تَتْلُو',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          _titles[_currentTab],
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         actions: [
           IconButton(
@@ -70,11 +76,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ],
       ),
-      body: _currentTab == 0
-          ? _buildHome(isDark)
-          : _currentTab == 1
-              ? const QuranTabPage()
-              : _buildComingSoon(isDark),
+      body: _buildBody(isDark),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentTab,
         onDestinationSelected: (index) {
@@ -104,6 +106,19 @@ class _HomePageState extends State<HomePage> {
         ],
       ),
     );
+  }
+
+  Widget _buildBody(bool isDark) {
+    switch (_currentTab) {
+      case 1:
+        return const QuranTabPage();
+      case 2:
+        return const SavedTabPage();
+      case 3:
+        return const MoreTabPage();
+      default:
+        return _buildHome(isDark);
+    }
   }
 
   Widget _buildHome(bool isDark) {
@@ -238,35 +253,6 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildComingSoon(bool isDark) {
-    final textColor = isDark ? AppColors.nightText : AppColors.deepPetrol;
-    final secondaryColor =
-        isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
-
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(Icons.construction_rounded, size: 56, color: secondaryColor),
-          const SizedBox(height: 16),
-          Text(
-            'قريبًا',
-            style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'هذا القسم قيد التطوير',
-            style: TextStyle(fontSize: 14, color: secondaryColor),
-          ),
-        ],
       ),
     );
   }
