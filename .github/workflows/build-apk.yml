@@ -26,14 +26,16 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create Flutter project if missing
+      - name: Create base Flutter Android project
         run: |
-          if [ ! -f mobile_app/pubspec.yaml ]; then
-            flutter create --platforms=android --org com.tatlu --project-name tatlu_quran mobile_app
-          fi
+          flutter create --platforms=android --org com.tatlu --project-name tatlu_quran tatlu_build
+
+      - name: Copy TATLU source code
+        run: |
+          cp -r mobile_app/lib/. tatlu_build/lib/
 
       - name: Build debug APK
-        working-directory: mobile_app
+        working-directory: tatlu_build
         run: |
           flutter pub get
           flutter build apk --debug
@@ -42,4 +44,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: TATLU-debug-apk
-          path: mobile_app/build/app/outputs/flutter-apk/app-debug.apk
+          path: tatlu_build/build/app/outputs/flutter-apk/app-debug.apk
