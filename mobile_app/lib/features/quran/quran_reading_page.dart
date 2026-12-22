@@ -1,7 +1,9 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
+import 'ayah_sheet.dart';
 
 class QuranReadingPage extends StatefulWidget {
   const QuranReadingPage({super.key, this.initialPage});
@@ -26,6 +28,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
 
   final QuranRepository _repo = QuranRepository();
   final Map<int, String> _surahNames = {};
+  final Map<int, TapGestureRecognizer> _tapRecognizers = {};
   late final PageController _pageController;
   late final Future<void> _loading;
   double _fontSize = 22;
@@ -42,6 +45,9 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   @override
   void dispose() {
     _pageController.dispose();
+    for (final recognizer in _tapRecognizers.values) {
+      recognizer.dispose();
+    }
     super.dispose();
   }
 
@@ -52,6 +58,8 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
       _surahNames[int.parse(match.group(1)!)] = match.group(2)!;
     }
   }
+
+  String _surahName(int surah) => _surahNames[surah] ?? 'سورة $surah';
 
   int _firstPageOfSurah(int surah) {
     final list = _repo.ayahsOfSurah(surah);
@@ -71,6 +79,18 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   String _toArabic(int n) =>
       n.toString().split('').map((d) => _arabicDigits[int.parse(d)]).join();
 
+  TapGestureRecognizer _recognizerFor(Ayah ayah) {
+    final key = ayah.surah * 1000 + ayah.number;
+    return _tapRecognizers.putIfAbsent(key, () {
+      return TapGestureRecognizer()
+        ..onTap = () => showAyahSheet(
+              context,
+              ayah,
+              _surahName(ayah.surah),
+            );
+    });
+  }
+
   Future<void> _openSurahIndex() async {
     await showModalBottomSheet<void>(
       context: context,
@@ -83,7 +103,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
               final surah = i + 1;
               return ListTile(
                 leading: CircleAvatar(child: Text('$surah')),
-                title: Text(_surahNames[surah] ?? 'سورة $surah'),
+                title: Text(_surahName(surah)),
                 subtitle: Text('الصفحة ${_firstPageOfSurah(surah)}'),
                 onTap: () {
                   Navigator.pop(ctx);
@@ -128,6 +148,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         );
       },
     );
+    controller.dispose();
     if (value != null) _goToPage(value);
   }
 
@@ -141,7 +162,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
-        _surahNames[surah] ?? 'سورة $surah',
+        _surahName(surah),
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 20,
@@ -178,7 +199,10 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         children.add(_surahHeader(ayah.surah));
       }
       spans.add(
-        TextSpan(text: '${ayah.text} ﴿${_toArabic(ayah.number)}﴾  '),
+        TextSpan(
+          text: '${ayah.text} ﴿${_toArabic(ayah.number)}﴾  ',
+          recognizer: _recognizerFor(ayah),
+        ),
       );
     }
     flush();
@@ -226,12 +250,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
 
   Widget _buildReader(BuildContext context) {
     final surah = _surahOfCurrentPage();
-    final surahName = _surahNames[surah] ?? 'سورة $surah';
 
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          '$surahName - صفحة $_currentPage',
+          '${_surahName(surah)} - صفحة $_currentPage',
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
