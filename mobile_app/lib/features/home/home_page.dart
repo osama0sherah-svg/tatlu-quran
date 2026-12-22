@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../quran/mushaf_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -28,6 +29,16 @@ class _HomePageState extends State<HomePage> {
     _ServiceItem('الأذكار', 'أذكار وأدعية', Icons.wb_twilight),
     _ServiceItem('التسبيح', 'مسبحة إلكترونية', Icons.adjust),
   ];
+
+  void _openService(String name) {
+    if (name == 'المصحف') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const MushafPage()),
+      );
+      return;
+    }
+    _showComingSoon(name);
+  }
 
   void _showComingSoon(String name) {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -66,25 +77,25 @@ class _HomePageState extends State<HomePage> {
         onDestinationSelected: (index) {
           setState(() => _currentTab = index);
         },
-        destinations: [
+        destinations: const [
           NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home_rounded),
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
             label: 'الرئيسية',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.menu_book_outlined),
-            selectedIcon: const Icon(Icons.menu_book_rounded),
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book_rounded),
             label: 'القرآن',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.bookmark_border),
-            selectedIcon: const Icon(Icons.bookmark_rounded),
+            icon: Icon(Icons.bookmark_border),
+            selectedIcon: Icon(Icons.bookmark_rounded),
             label: 'المحفوظات',
           ),
           NavigationDestination(
-            icon: const Icon(Icons.more_horiz),
-            selectedIcon: const Icon(Icons.more_horiz),
+            icon: Icon(Icons.more_horiz),
+            selectedIcon: Icon(Icons.more_horiz),
             label: 'المزيد',
           ),
         ],
@@ -154,7 +165,7 @@ class _HomePageState extends State<HomePage> {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _showComingSoon(item.title),
+        onTap: () => _openService(item.title),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(
@@ -237,8 +248,7 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.construction_rounded,
-              size: 56, color: secondaryColor),
+          Icon(Icons.construction_rounded, size: 56, color: secondaryColor),
           const SizedBox(height: 16),
           Text(
             'قريبًا',
