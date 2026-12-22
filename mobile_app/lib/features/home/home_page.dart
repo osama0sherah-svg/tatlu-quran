@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../quran/quran_tab_page.dart';
 import '../quran/mushaf_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -33,7 +34,7 @@ class _HomePageState extends State<HomePage> {
   void _openService(String name) {
     if (name == 'المصحف') {
       Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const MushafPage()),
+        MaterialPageRoute<void>(builder: (_) => const QuranTabPage()),
       );
       return;
     }
@@ -71,7 +72,9 @@ class _HomePageState extends State<HomePage> {
       ),
       body: _currentTab == 0
           ? _buildHome(isDark)
-          : _buildComingSoon(isDark),
+          : _currentTab == 1
+              ? const QuranTabPage()
+              : _buildComingSoon(isDark),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _currentTab,
         onDestinationSelected: (index) {
