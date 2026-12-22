@@ -1,122 +1,294 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/quran/quran_repository.dart';
 
 class QuranReadingPage extends StatefulWidget {
-  const QuranReadingPage({super.key});
+  const QuranReadingPage({super.key, this.initialPage});
 
-  static const int totalPages = 604;
+  /// رقم الصفحة الذي تبدأ منه القراءة (اختياري، الافتراضي 1).
+  final int? initialPage;
 
   @override
   State<QuranReadingPage> createState() => _QuranReadingPageState();
 }
 
 class _QuranReadingPageState extends State<QuranReadingPage> {
+  static const int _pageTotal = 604;
   static const double _minFont = 16;
   static const double _maxFont = 34;
-  static const double _step = 2;
+  static const List<String> _arabicDigits = [
+    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
+  ];
+  static final RegExp _surahTag = RegExp(
+    r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
+  );
 
+  final QuranRepository _repo = QuranRepository();
+  final Map<int, String> _surahNames = {};
+  late final PageController _pageController;
+  late final Future<void> _loading;
   double _fontSize = 22;
+  int _currentPage = 1;
 
-  void _changeFont(double delta) {
-    setState(() {
-      _fontSize = (_fontSize + delta).clamp(_minFont, _maxFont).toDouble();
-    });
+  @override
+  void initState() {
+    super.initState();
+    _currentPage = (widget.initialPage ?? 1).clamp(1, _pageTotal);
+    _pageController = PageController(initialPage: _currentPage - 1);
+    _loading = _load();
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    await _repo.loadAyahs();
+    final xml = await rootBundle.loadString(QuranRepository.metadataAssetPath);
+    for (final match in _surahTag.allMatches(xml)) {
+      _surahNames[int.parse(match.group(1)!)] = match.group(2)!;
+    }
+  }
+
+  int _firstPageOfSurah(int surah) {
+    final list = _repo.ayahsOfSurah(surah);
+    return list.isEmpty ? 1 : list.first.page;
+  }
+
+  int _surahOfCurrentPage() {
+    final list = _repo.ayahsOfPage(_currentPage);
+    return list.isEmpty ? 1 : list.first.surah;
+  }
+
+  void _goToPage(int page) {
+    final target = page.clamp(1, _pageTotal);
+    _pageController.jumpToPage(target - 1);
+  }
+
+  String _toArabic(int n) =>
+      n.toString().split('').map((d) => _arabicDigits[int.parse(d)]).join();
+
+  Future<void> _openSurahIndex() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (ctx) {
+        return SizedBox(
+          height: MediaQuery.of(ctx).size.height * 0.7,
+          child: ListView.builder(
+            itemCount: 114,
+            itemBuilder: (_, i) {
+              final surah = i + 1;
+              return ListTile(
+                leading: CircleAvatar(child: Text('$surah')),
+                title: Text(_surahNames[surah] ?? 'سورة $surah'),
+                subtitle: Text('الصفحة ${_firstPageOfSurah(surah)}'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _goToPage(_firstPageOfSurah(surah));
+                },
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _askPage() async {
+    final controller = TextEditingController();
+    final value = await showDialog<int>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: const Text('الذهاب إلى صفحة'),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            keyboardType: TextInputType.number,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            decoration: InputDecoration(hintText: '1 - $_pageTotal'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () {
+                final n = int.tryParse(controller.text);
+                if (n == null || n < 1 || n > _pageTotal) return;
+                Navigator.pop(ctx, n);
+              },
+              child: const Text('اذهب'),
+            ),
+          ],
+        );
+      },
+    );
+    if (value != null) _goToPage(value);
+  }
+
+  Widget _surahHeader(int surah) {
+    final primary = Theme.of(context).colorScheme.primary;
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
+      decoration: BoxDecoration(
+        border: Border.all(color: primary),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        _surahNames[surah] ?? 'سورة $surah',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 20,
+          fontWeight: FontWeight.bold,
+          color: primary,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPage(int page) {
+    final ayahs = _repo.ayahsOfPage(page);
+    final children = <Widget>[];
+    final spans = <InlineSpan>[];
+
+    void flush() {
+      if (spans.isEmpty) return;
+      children.add(
+        Text.rich(
+          TextSpan(
+            children: List<InlineSpan>.of(spans),
+            style: TextStyle(fontSize: _fontSize, height: 2.0),
+          ),
+          textAlign: TextAlign.justify,
+          textDirection: TextDirection.rtl,
+        ),
+      );
+      spans.clear();
+    }
+
+    for (final ayah in ayahs) {
+      if (ayah.number == 1) {
+        flush();
+        children.add(_surahHeader(ayah.surah));
+      }
+      spans.add(
+        TextSpan(text: '${ayah.text} ﴿${_toArabic(ayah.number)}﴾  '),
+      );
+    }
+    flush();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+      children: children,
+    );
+  }
+
+  Scaffold _loadingScaffold(Widget body) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('القراءة النصية')),
+      body: body,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return FutureBuilder<void>(
+      future: _loading,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return _loadingScaffold(
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'تعذّر تحميل القرآن:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ),
+          );
+        }
+        if (snapshot.connectionState != ConnectionState.done) {
+          return _loadingScaffold(
+            const Center(child: CircularProgressIndicator()),
+          );
+        }
+        return _buildReader(context);
+      },
+    );
+  }
 
-    final pageColor = isDark ? AppColors.nightCard : const Color(0xFFFCF8EF);
-    final textColor = isDark ? AppColors.nightText : const Color(0xFF191F1D);
-    final secondaryColor =
-        isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
-    final placeholderColor =
-        isDark ? const Color(0xFF2A4A50) : const Color(0xFFD8D3C4);
+  Widget _buildReader(BuildContext context) {
+    final surah = _surahOfCurrentPage();
+    final surahName = _surahNames[surah] ?? 'سورة $surah';
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          'القراءة النصية',
-          style: TextStyle(fontWeight: FontWeight.w800),
+        title: Text(
+          '$surahName - صفحة $_currentPage',
+          overflow: TextOverflow.ellipsis,
         ),
         actions: [
           IconButton(
             tooltip: 'تصغير الخط',
             icon: const Icon(Icons.text_decrease),
-            onPressed:
-                _fontSize <= _minFont ? null : () => _changeFont(-_step),
+            onPressed: _fontSize > _minFont
+                ? () => setState(() => _fontSize -= 2)
+                : null,
           ),
           IconButton(
             tooltip: 'تكبير الخط',
             icon: const Icon(Icons.text_increase),
-            onPressed:
-                _fontSize >= _maxFont ? null : () => _changeFont(_step),
+            onPressed: _fontSize < _maxFont
+                ? () => setState(() => _fontSize += 2)
+                : null,
+          ),
+          IconButton(
+            tooltip: 'فهرس السور',
+            icon: const Icon(Icons.list),
+            onPressed: _openSurahIndex,
           ),
         ],
       ),
-      body: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(12, 12, 12, 24),
-        itemCount: QuranReadingPage.totalPages,
-        itemBuilder: (context, index) {
-          final pageNumber = index + 1;
-
-          return Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: pageColor,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.gold, width: 1.2),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'صفحة $pageNumber',
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      '$pageNumber / ${QuranReadingPage.totalPages}',
-                      style: TextStyle(fontSize: 12, color: secondaryColor),
-                    ),
-                  ],
-                ),
-                const Divider(color: AppColors.gold),
-                const SizedBox(height: 8),
-                ...List.generate(4, (line) {
-                  final isShortLine = line == 3;
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: FractionallySizedBox(
-                      widthFactor: isShortLine ? 0.6 : 1,
-                      child: Container(
-                        height: _fontSize * 0.9,
-                        decoration: BoxDecoration(
-                          color: placeholderColor,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                      ),
-                    ),
-                  );
-                }),
-                const SizedBox(height: 4),
-                Text(
-                  'موضع آيات الصفحة $pageNumber بالرسم العثماني بعد استيراد المصدر الموثوق',
-                  style: TextStyle(fontSize: 11, color: secondaryColor),
-                ),
-              ],
-            ),
-          );
-        },
+      body: PageView.builder(
+        controller: _pageController,
+        itemCount: _pageTotal,
+        onPageChanged: (index) => setState(() => _currentPage = index + 1),
+        itemBuilder: (context, index) => _buildPage(index + 1),
+      ),
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              IconButton(
+                tooltip: 'الصفحة السابقة',
+                icon: const Icon(Icons.chevron_right),
+                onPressed: _currentPage > 1
+                    ? () => _goToPage(_currentPage - 1)
+                    : null,
+              ),
+              TextButton(
+                onPressed: _askPage,
+                child: Text('الصفحة $_currentPage من $_pageTotal'),
+              ),
+              IconButton(
+                tooltip: 'الصفحة التالية',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: _currentPage < _pageTotal
+                    ? () => _goToPage(_currentPage + 1)
+                    : null,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
