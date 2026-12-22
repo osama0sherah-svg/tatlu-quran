@@ -1,0 +1,233 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/quran/arabic_normalizer.dart';
+import '../../core/quran/quran_repository.dart';
+
+/// صفحة البحث. عند الضغط على نتيجة ترجع رقم الصفحة للشاشة التي فتحتها.
+class SearchPage extends StatefulWidget {
+  const SearchPage({super.key});
+
+  @override
+  State<SearchPage> createState() => _SearchPageState();
+}
+
+class _SearchPageState extends State<SearchPage> {
+  static const int _maxResults = 300;
+  static final RegExp _surahTag = RegExp(
+    r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
+  );
+
+  final QuranRepository _repo = QuranRepository();
+  final Map<int, String> _surahNames = {};
+  final TextEditingController _controller = TextEditingController();
+  late final Future<void> _loading;
+
+  List<_Indexed> _index = const [];
+  List<_Indexed> _results = const [];
+  int _totalMatches = 0;
+  bool _allWords = true;
+  int? _surahFilter;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _loading = _load();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final ayahs = await _repo.loadAyahs();
+    final xml = await rootBundle.loadString(QuranRepository.metadataAssetPath);
+    for (final match in _surahTag.allMatches(xml)) {
+      _surahNames[int.parse(match.group(1)!)] = match.group(2)!;
+    }
+    // نجهّز نسخة مبسّطة من كل آية مرة واحدة، لتسريع البحث.
+    _index = [
+      for (final a in ayahs)
+        _Indexed(a, ' ${ArabicNormalizer.normalize(a.text)} '),
+    ];
+  }
+
+  String _surahName(int surah) => _surahNames[surah] ?? 'سورة $surah';
+
+  void _runSearch() {
+    final q = ArabicNormalizer.normalize(_query);
+    final words = q.isEmpty ? <String>[] : q.split(' ');
+    final matches = <_Indexed>[];
+
+    if (q.isNotEmpty) {
+      for (final item in _index) {
+        if (_surahFilter != null && item.ayah.surah != _surahFilter) continue;
+        final found = _allWords
+            ? words.every((w) => item.padded.contains(' $w '))
+            : item.padded.contains(' $q ');
+        if (found) matches.add(item);
+      }
+    }
+
+    setState(() {
+      _totalMatches = matches.length;
+      _results = matches.take(_maxResults).toList();
+    });
+  }
+
+  String _summaryText() {
+    if (_query.trim().isEmpty) return 'اكتب ما تريد البحث عنه';
+    if (_totalMatches == 0) return 'لا توجد نتائج';
+    if (_totalMatches > _maxResults) {
+      return 'عُرضت أول $_maxResults نتيجة من $_totalMatches، '
+          'ضيّق البحث باختيار السورة';
+    }
+    return 'عدد النتائج: $_totalMatches';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('البحث في القرآن')),
+      body: FutureBuilder<void>(
+        future: _loading,
+        builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'تعذّر تحميل القرآن:\n${snapshot.error}',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          return _buildBody(context);
+        },
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: TextField(
+            controller: _controller,
+            autofocus: true,
+            textInputAction: TextInputAction.search,
+            onChanged: (value) {
+              _query = value;
+              _runSearch();
+            },
+            onSubmitted: (_) => _runSearch(),
+            decoration: InputDecoration(
+              hintText: 'اكتب كلمة أو عبارة',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _query.isEmpty
+                  ? null
+                  : IconButton(
+                      tooltip: 'مسح',
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _controller.clear();
+                        _query = '';
+                        _runSearch();
+                      },
+                    ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: DropdownButton<int?>(
+            isExpanded: true,
+            value: _surahFilter,
+            items: [
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text('كل السور'),
+              ),
+              for (var s = 1; s <= 114; s++)
+                DropdownMenuItem<int?>(
+                  value: s,
+                  child: Text(_surahName(s)),
+                ),
+            ],
+            onChanged: (value) {
+              _surahFilter = value;
+              _runSearch();
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment<bool>(
+                value: true,
+                label: Text('كل الكلمات'),
+              ),
+              ButtonSegment<bool>(
+                value: false,
+                label: Text('العبارة كما هي'),
+              ),
+            ],
+            selected: {_allWords},
+            onSelectionChanged: (value) {
+              _allWords = value.first;
+              _runSearch();
+            },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(_summaryText()),
+          ),
+        ),
+        Expanded(
+          child: ListView.separated(
+            itemCount: _results.length,
+            separatorBuilder: (context, index) => const Divider(height: 1),
+            itemBuilder: (context, i) {
+              final a = _results[i].ayah;
+              return ListTile(
+                title: Text(
+                  a.text,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(fontSize: 18, height: 1.8),
+                ),
+                subtitle: Text(
+                  '${_surahName(a.surah)} - الآية ${a.number} - صفحة ${a.page}',
+                ),
+                onTap: () => Navigator.pop(context, a.page),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Indexed {
+  const _Indexed(this.ayah, this.padded);
+
+  final Ayah ayah;
+  final String padded;
+}
