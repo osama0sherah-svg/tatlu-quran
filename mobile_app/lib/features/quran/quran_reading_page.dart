@@ -34,10 +34,17 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   double _fontSize = 22;
   int _currentPage = 1;
 
+  /// يحصر رقم الصفحة بين 1 و604 ويرجع int دائمًا.
+  static int _clampPage(int page) {
+    if (page < 1) return 1;
+    if (page > _pageTotal) return _pageTotal;
+    return page;
+  }
+
   @override
   void initState() {
     super.initState();
-    _currentPage = (widget.initialPage ?? 1).clamp(1, _pageTotal);
+    _currentPage = _clampPage(widget.initialPage ?? 1);
     _pageController = PageController(initialPage: _currentPage - 1);
     _loading = _load();
   }
@@ -72,8 +79,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   }
 
   void _goToPage(int page) {
-    final target = page.clamp(1, _pageTotal);
-    _pageController.jumpToPage(target - 1);
+    _pageController.jumpToPage(_clampPage(page) - 1);
   }
 
   String _toArabic(int n) =>
