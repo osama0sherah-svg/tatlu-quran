@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
+import '../audio/surah_player_page.dart';
 
 /// يفتح نافذة سفلية فيها تفاصيل الآية وأدواتها.
 Future<void> showAyahSheet(
@@ -56,11 +57,22 @@ Future<void> showAyahSheet(
                 subtitle: Text('يُفعّل في مرحلة التفسير'),
                 enabled: false,
               ),
-              const ListTile(
-                leading: Icon(Icons.play_circle_outline),
-                title: Text('الاستماع'),
-                subtitle: Text('يُفعّل في مرحلة التلاوات'),
-                enabled: false,
+              ListTile(
+                leading: const Icon(Icons.play_circle_outline),
+                title: const Text('الاستماع'),
+                subtitle: const Text('تشغيل السورة بالقارئ المختار'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => SurahPlayerPage(
+                        surah: ayah.surah,
+                        surahName: surahName,
+                      ),
+                    ),
+                  );
+                },
               ),
               const ListTile(
                 leading: Icon(Icons.bookmark_border),
@@ -71,7 +83,7 @@ Future<void> showAyahSheet(
             ],
           ),
         ),
-      );
-    },
-  );
-}
+      ),
+    );
+  }
+    }
