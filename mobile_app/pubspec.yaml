@@ -1,14 +1,15 @@
 name: tatlu_quran
-description: TATLU Quran application for Android.
+description: تطبيق تَتْلُو للقرآن الكريم.
 publish_to: 'none'
 version: 0.3.0+1
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+  sdk: ">=3.0.0 <4.0.0"
 
 dependencies:
   flutter:
     sdk: flutter
+  just_audio: ^0.9.0
 
 dev_dependencies:
   flutter_test:
@@ -19,3 +20,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/quran/
+    - assets/audio/
