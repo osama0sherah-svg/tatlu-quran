@@ -1,132 +1,169 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/saved/saved_store.dart';
 
-class SavedTabPage extends StatelessWidget {
+class SavedTabPage extends StatefulWidget {
   const SavedTabPage({super.key});
 
   @override
+  State<SavedTabPage> createState() => _SavedTabPageState();
+}
+
+class _SavedTabPageState extends State<SavedTabPage> {
+  static const int _totalPages = 604;
+
+  final TextEditingController _pageController = TextEditingController();
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  int? _parsePage(String input) {
+    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+    final buffer = StringBuffer();
+    for (final ch in input.trim().split('')) {
+      final index = arabicDigits.indexOf(ch);
+      buffer.write(index >= 0 ? index.toString() : ch);
+    }
+    final value = int.tryParse(buffer.toString());
+    if (value == null || value < 1 || value > _totalPages) return null;
+    return value;
+  }
+
+  Future<void> _addBookmark() async {
+    _pageController.clear();
+    final page = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('إضافة علامة'),
+          content: TextField(
+            controller: _pageController,
+            keyboardType: TextInputType.number,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'رقم الصفحة من 1 إلى 604',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                final value = _parsePage(_pageController.text);
+                if (value == null) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('اكتب رقم صفحة صحيحًا بين 1 و 604'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.of(dialogContext).pop(value);
+              },
+              child: const Text('حفظ'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (page == null || !mounted) return;
+    SavedStore.addBookmark(page);
+  }
+
+  Widget _emptyNote(BuildContext context, String text) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? AppColors.nightCard : AppColors.dayCard;
-    final textColor = isDark ? AppColors.nightText : AppColors.deepPetrol;
-    final secondaryColor =
-        isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
-    final accent = isDark ? AppColors.nightAccent : AppColors.darkGold;
+    final theme = Theme.of(context);
 
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
-        Text(
-          'المحفوظات',
-          style: TextStyle(
-            fontSize: 22,
-            fontWeight: FontWeight.w700,
-            color: textColor,
-          ),
+        Text('المفضلة', style: theme.textTheme.titleLarge),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<List<SavedAyah>>(
+          valueListenable: SavedStore.favorites,
+          builder: (context, favorites, _) {
+            if (favorites.isEmpty) {
+              return _emptyNote(context, 'لا توجد آيات في المفضلة بعد.');
+            }
+            return Column(
+              children: favorites.map((a) {
+                return Card(
+                  child: ListTile(
+                    title: Text('${a.surahName} - آية ${a.number}'),
+                    subtitle: Text(
+                      a.text,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: TextDirection.rtl,
+                    ),
+                    trailing: IconButton(
+                      tooltip: 'حذف من المفضلة',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () =>
+                          SavedStore.removeFavorite(a.surah, a.number),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
         ),
-        const SizedBox(height: 6),
-        Text(
-          'كل ما تحفظه من آيات وملاحظات في مكان واحد',
-          style: TextStyle(fontSize: 14, color: secondaryColor),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: Text('العلامات المرجعية', style: theme.textTheme.titleLarge),
+            ),
+            FilledButton.icon(
+              onPressed: _addBookmark,
+              icon: const Icon(Icons.add),
+              label: const Text('إضافة'),
+            ),
+          ],
         ),
-        const SizedBox(height: 20),
-        _SavedCard(
-          title: 'المفضلة',
-          subtitle: 'الآيات التي أضفتها للمفضلة',
-          icon: Icons.favorite_border,
-          cardColor: cardColor,
-          textColor: textColor,
-          secondaryColor: secondaryColor,
-          accent: accent,
-        ),
-        const SizedBox(height: 12),
-        _SavedCard(
-          title: 'العلامات المرجعية',
-          subtitle: 'مواضع توقفك في القراءة',
-          icon: Icons.bookmark_border,
-          cardColor: cardColor,
-          textColor: textColor,
-          secondaryColor: secondaryColor,
-          accent: accent,
-        ),
-        const SizedBox(height: 12),
-        _SavedCard(
-          title: 'الملاحظات ودفتر التدبر',
-          subtitle: 'تأملاتك الشخصية على الآيات',
-          icon: Icons.edit_note_outlined,
-          cardColor: cardColor,
-          textColor: textColor,
-          secondaryColor: secondaryColor,
-          accent: accent,
+        const SizedBox(height: 8),
+        ValueListenableBuilder<List<int>>(
+          valueListenable: SavedStore.bookmarks,
+          builder: (context, bookmarks, _) {
+            if (bookmarks.isEmpty) {
+              return _emptyNote(context, 'لا توجد علامات مرجعية بعد.');
+            }
+            return Column(
+              children: bookmarks.map((page) {
+                return Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.bookmark_rounded),
+                    title: Text('صفحة $page'),
+                    trailing: IconButton(
+                      tooltip: 'حذف العلامة',
+                      icon: const Icon(Icons.delete_outline),
+                      onPressed: () => SavedStore.removeBookmark(page),
+                    ),
+                  ),
+                );
+              }).toList(),
+            );
+          },
         ),
       ],
-    );
-  }
-}
-
-class _SavedCard extends StatelessWidget {
-  const _SavedCard({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.cardColor,
-    required this.textColor,
-    required this.secondaryColor,
-    required this.accent,
-  });
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final Color cardColor;
-  final Color textColor;
-  final Color secondaryColor;
-  final Color accent;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('$title: قريبًا في المرحلة القادمة')),
-          );
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(icon, color: accent, size: 30),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 12, color: secondaryColor),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_left, color: secondaryColor),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
