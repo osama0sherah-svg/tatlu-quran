@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 
+import 'core/storage/local_store.dart';
 import 'core/theme/app_theme.dart';
 import 'features/splash/splash_page.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await LocalStore.init();
   runApp(const TatluApp());
 }
 
