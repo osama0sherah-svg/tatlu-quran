@@ -23,6 +23,9 @@ class AppColors {
   static const Color nightAccent = Color(0xFF51B8A7);
 }
 
+/// اسم عائلة الخط المعلنة في pubspec.yaml
+const String kAppFontFamily = 'Tajawal';
+
 const String _themeModeKey = 'app_theme_mode_v1';
 
 /// حالة الوضع الحالي للتطبيق: نهاري أو ليلي أو تلقائي
@@ -73,6 +76,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: kAppFontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         brightness: Brightness.light,
@@ -94,6 +98,7 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.dark,
+      fontFamily: kAppFontFamily,
       colorScheme: ColorScheme.fromSeed(
         seedColor: AppColors.primary,
         brightness: Brightness.dark,
