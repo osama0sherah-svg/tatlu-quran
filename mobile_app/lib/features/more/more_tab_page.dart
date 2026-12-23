@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../settings/settings_page.dart';
 
 class MoreTabPage extends StatelessWidget {
   const MoreTabPage({super.key});
@@ -89,13 +90,19 @@ class MoreTabPage extends StatelessWidget {
         const SizedBox(height: 12),
         _MoreItem(
           title: 'الإعدادات',
-          subtitle: 'الخط والتشكيل والإشعارات قريبًا',
+          subtitle: 'المظهر والقراءة وعن التطبيق',
           icon: Icons.settings_outlined,
           cardColor: cardColor,
           textColor: textColor,
           secondaryColor: secondaryColor,
           accent: accent,
-          onTap: () => _showSoon(context, 'الإعدادات'),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const SettingsPage(),
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
         _MoreItem(
