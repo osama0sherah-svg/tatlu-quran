@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/saved/saved_store.dart';
+import '../notes/notes_page.dart';
 
 class SavedTabPage extends StatefulWidget {
   const SavedTabPage({super.key});
@@ -130,7 +131,10 @@ class _SavedTabPageState extends State<SavedTabPage> {
         Row(
           children: [
             Expanded(
-              child: Text('العلامات المرجعية', style: theme.textTheme.titleLarge),
+              child: Text(
+                'العلامات المرجعية',
+                style: theme.textTheme.titleLarge,
+              ),
             ),
             FilledButton.icon(
               onPressed: _addBookmark,
@@ -160,6 +164,34 @@ class _SavedTabPageState extends State<SavedTabPage> {
                   ),
                 );
               }).toList(),
+            );
+          },
+        ),
+        const SizedBox(height: 24),
+        Text(
+          'الملاحظات ودفتر التدبر',
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 8),
+        ValueListenableBuilder<List<AyahNote>>(
+          valueListenable: SavedStore.notes,
+          builder: (context, notes, _) {
+            return Card(
+              child: ListTile(
+                leading: const Icon(Icons.edit_note_rounded),
+                title: const Text('فتح الدفتر'),
+                subtitle: Text(
+                  notes.isEmpty
+                      ? 'لا توجد ملاحظات بعد'
+                      : 'عدد الملاحظات: ${notes.length}',
+                ),
+                trailing: const Icon(Icons.chevron_left),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const NotesPage(),
+                  ),
+                ),
+              ),
             );
           },
         ),
