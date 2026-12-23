@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../storage/local_store.dart';
+
 class AppColors {
   AppColors._();
 
@@ -21,9 +23,48 @@ class AppColors {
   static const Color nightAccent = Color(0xFF51B8A7);
 }
 
-/// حالة الوضع الحالي للتطبيق: نهاري أو ليلي
+const String _themeModeKey = 'app_theme_mode_v1';
+
+/// حالة الوضع الحالي للتطبيق: نهاري أو ليلي أو تلقائي
 final ValueNotifier<ThemeMode> themeModeNotifier =
     ValueNotifier<ThemeMode>(ThemeMode.light);
+
+bool _themeModeSaverAttached = false;
+
+/// يُستدعى مرة واحدة في main بعد LocalStore.init().
+/// يقرأ الوضع المحفوظ، ويحفظ أي تغيير لاحق تلقائيًا.
+void loadSavedThemeMode() {
+  themeModeNotifier.value =
+      _themeModeFromString(LocalStore.getString(_themeModeKey));
+
+  if (!_themeModeSaverAttached) {
+    themeModeNotifier.addListener(_saveThemeMode);
+    _themeModeSaverAttached = true;
+  }
+}
+
+void _saveThemeMode() {
+  LocalStore.setString(
+    _themeModeKey,
+    _themeModeToString(themeModeNotifier.value),
+  );
+}
+
+ThemeMode _themeModeFromString(String? value) {
+  return switch (value) {
+    'dark' => ThemeMode.dark,
+    'system' => ThemeMode.system,
+    _ => ThemeMode.light,
+  };
+}
+
+String _themeModeToString(ThemeMode mode) {
+  return switch (mode) {
+    ThemeMode.dark => 'dark',
+    ThemeMode.system => 'system',
+    ThemeMode.light => 'light',
+  };
+}
 
 class AppTheme {
   AppTheme._();
