@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#10545A"/>
+      <stop offset="55%" stop-color="#092C35"/>
+      <stop offset="100%" stop-color="#071D23"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#EBD5A5"/>
+      <stop offset="50%" stop-color="#D5B77C"/>
+      <stop offset="100%" stop-color="#C6A467"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <g transform="translate(512 512) scale(1.3) translate(-400 -316)">
+    <g fill="none" stroke="url(#gold)" stroke-width="15" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M400 450 C365 410 250 355 250 275 C250 195 345 180 400 255 C455 180 550 195 550 275 C550 355 435 410 400 450 Z"/>
+      <path d="M220 280 L185 265 L185 420 Q305 420 400 480"/>
+      <path d="M580 280 L615 265 L615 420 Q495 420 400 480"/>
+      <path d="M185 455 Q305 455 400 510 Q495 455 615 455"/>
+    </g>
+    <g fill="url(#gold)">
+      <rect x="349" y="122" width="32" height="32" rx="7" transform="rotate(45 365 138)"/>
+      <rect x="419" y="122" width="32" height="32" rx="7" transform="rotate(45 435 138)"/>
+    </g>
+  </g>
+</svg>
