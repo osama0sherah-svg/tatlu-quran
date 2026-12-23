@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../khatma/khatma_page.dart';
 import '../more/more_tab_page.dart';
+import '../quran/quran_reading_page.dart';
 import '../quran/quran_tab_page.dart';
 import '../reciters/reciters_page.dart';
 import '../saved/saved_tab_page.dart';
+import '../search/search_page.dart';
+import '../tasbih/tasbih_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -40,20 +44,38 @@ class _HomePageState extends State<HomePage> {
     _ServiceItem('التسبيح', 'مسبحة إلكترونية', Icons.adjust),
   ];
 
-  void _openService(String name) {
-    if (name == 'المصحف') {
-      setState(() => _currentTab = 1);
-      return;
+  void _push(Widget page) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => page),
+    );
+  }
+
+  /// يفتح البحث، وإذا اختار المستخدم نتيجة يفتح القارئ على صفحتها.
+  Future<void> _openSearch() async {
+    final page = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(builder: (_) => const SearchPage()),
+    );
+    if (page == null || !mounted) return;
+    _push(QuranReadingPage(initialPage: page));
+  }
+
+  void _openService(String title) {
+    switch (title) {
+      case 'المصحف':
+        setState(() => _currentTab = 1);
+        return;
+      case 'التلاوات':
+        _push(RecitersPage());
+        return;
+      case 'البحث':
+        _openSearch();
+        return;
+      case 'التسبيح':
+        _push(const TasbihPage());
+        return;
+      default:
+        _showComingSoon(title);
     }
-    if (name == 'التلاوات') {
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => RecitersPage(),
-        ),
-      );
-      return;
-    }
-    _showComingSoon(name);
   }
 
   void _showComingSoon(String name) {
@@ -232,7 +254,7 @@ class _HomePageState extends State<HomePage> {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _showComingSoon('الختمة'),
+        onTap: () => _push(const KhatmaPage()),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -253,7 +275,7 @@ class _HomePageState extends State<HomePage> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      'تنظيم وردك اليومي قريبًا',
+                      'تابع وردك اليومي وتقدمك في الختمة',
                       style: TextStyle(fontSize: 12, color: secondaryColor),
                     ),
                   ],
