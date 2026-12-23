@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme/app_theme.dart';
 import '../more/more_tab_page.dart';
 import '../quran/quran_tab_page.dart';
+import '../reciters/reciters_page.dart';
 import '../saved/saved_tab_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -42,6 +43,14 @@ class _HomePageState extends State<HomePage> {
   void _openService(String name) {
     if (name == 'المصحف') {
       setState(() => _currentTab = 1);
+      return;
+    }
+    if (name == 'التلاوات') {
+      Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => RecitersPage(),
+        ),
+      );
       return;
     }
     _showComingSoon(name);
