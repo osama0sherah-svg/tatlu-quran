@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/storage/local_store.dart';
+
 class KhatmaPage extends StatefulWidget {
   const KhatmaPage({super.key});
 
@@ -11,16 +13,62 @@ class _KhatmaPageState extends State<KhatmaPage> {
   static const int _totalPages = 604;
   static const List<int> _durations = [7, 15, 30, 60];
 
+  static const String _lastPageKey = 'khatma_last_page_v1';
+  static const String _startDateKey = 'khatma_start_date_v1';
+  static const String _targetDaysKey = 'khatma_target_days_v1';
+
   final TextEditingController _pageController = TextEditingController();
-  DateTime _startDate = DateTime.now();
-  int _targetDays = 30;
-  int _lastPage = 0;
+  late DateTime _startDate;
+  late int _targetDays;
+  late int _lastPage;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastPage = _loadLastPage();
+    _targetDays = _loadTargetDays();
+    _startDate = _loadStartDate();
+  }
 
   @override
   void dispose() {
     _pageController.dispose();
     super.dispose();
   }
+
+  // ---------- الحفظ والتحميل ----------
+
+  int _loadLastPage() {
+    final value = LocalStore.getInt(_lastPageKey) ?? 0;
+    if (value < 0) return 0;
+    if (value > _totalPages) return _totalPages;
+    return value;
+  }
+
+  int _loadTargetDays() {
+    final value = LocalStore.getInt(_targetDaysKey);
+    if (value != null && _durations.contains(value)) return value;
+    return 30;
+  }
+
+  DateTime _loadStartDate() {
+    final raw = LocalStore.getString(_startDateKey);
+    final parsed = DateTime.tryParse(raw ?? '');
+    if (parsed != null) return parsed;
+
+    // أول مرة: نسجّل تاريخ البداية حتى لا يتغير مع كل فتح للتطبيق.
+    final now = DateTime.now();
+    LocalStore.setString(_startDateKey, now.toIso8601String());
+    return now;
+  }
+
+  void _persist() {
+    LocalStore.setInt(_lastPageKey, _lastPage);
+    LocalStore.setInt(_targetDaysKey, _targetDays);
+    LocalStore.setString(_startDateKey, _startDate.toIso8601String());
+  }
+
+  // ---------- الحساب ----------
 
   int get _pagesPerDay => (_totalPages / _targetDays).ceil();
 
@@ -39,6 +87,8 @@ class _KhatmaPageState extends State<KhatmaPage> {
     return expected > _totalPages ? _totalPages : expected;
   }
 
+  // ---------- الإجراءات ----------
+
   void _setLastPage(int page) {
     final int safe;
     if (page < 0) {
@@ -49,6 +99,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
       safe = page;
     }
     setState(() => _lastPage = safe);
+    _persist();
   }
 
   int? _parsePage(String input) {
@@ -80,6 +131,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
 
   void _setDuration(int days) {
     setState(() => _targetDays = days);
+    _persist();
   }
 
   Future<void> _confirmRestart() async {
@@ -109,6 +161,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
         _lastPage = 0;
         _startDate = DateTime.now();
       });
+      _persist();
     }
   }
 
