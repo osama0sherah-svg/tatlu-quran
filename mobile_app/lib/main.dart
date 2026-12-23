@@ -9,6 +9,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
   await SavedStore.load();
+  loadSavedThemeMode();
   runApp(const TatluApp());
 }
 
