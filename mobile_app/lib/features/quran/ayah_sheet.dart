@@ -1,169 +1,140 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../core/quran/quran_repository.dart';
 import '../../core/saved/saved_store.dart';
 
-class SavedTabPage extends StatefulWidget {
-  const SavedTabPage({super.key});
-
-  @override
-  State<SavedTabPage> createState() => _SavedTabPageState();
+/// يفتح نافذة سفلية لآية واحدة: المفضلة، النسخ، العلامة المرجعية، والتفسير (قريبًا).
+Future<void> showAyahSheet(
+  BuildContext context,
+  Ayah ayah,
+  String surahName,
+) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (sheetContext) {
+      return _AyahSheet(ayah: ayah, surahName: surahName);
+    },
+  );
 }
 
-class _SavedTabPageState extends State<SavedTabPage> {
-  static const int _totalPages = 604;
+class _AyahSheet extends StatelessWidget {
+  const _AyahSheet({required this.ayah, required this.surahName});
 
-  final TextEditingController _pageController = TextEditingController();
+  final Ayah ayah;
+  final String surahName;
 
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
+  String get _copyText =>
+      '${ayah.text} ﴿${ayah.number}﴾\n$surahName - صفحة ${ayah.page}';
 
-  int? _parsePage(String input) {
-    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
-    final buffer = StringBuffer();
-    for (final ch in input.trim().split('')) {
-      final index = arabicDigits.indexOf(ch);
-      buffer.write(index >= 0 ? index.toString() : ch);
-    }
-    final value = int.tryParse(buffer.toString());
-    if (value == null || value < 1 || value > _totalPages) return null;
-    return value;
-  }
-
-  Future<void> _addBookmark() async {
-    _pageController.clear();
-    final page = await showDialog<int>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('إضافة علامة'),
-          content: TextField(
-            controller: _pageController,
-            keyboardType: TextInputType.number,
-            autofocus: true,
-            decoration: const InputDecoration(
-              labelText: 'رقم الصفحة من 1 إلى 604',
-              border: OutlineInputBorder(),
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () {
-                final value = _parsePage(_pageController.text);
-                if (value == null) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('اكتب رقم صفحة صحيحًا بين 1 و 604'),
-                    ),
-                  );
-                  return;
-                }
-                Navigator.of(dialogContext).pop(value);
-              },
-              child: const Text('حفظ'),
-            ),
-          ],
-        );
-      },
+  void _copy(BuildContext context) {
+    Clipboard.setData(ClipboardData(text: _copyText));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تم نسخ الآية')),
     );
-
-    if (page == null || !mounted) return;
-    SavedStore.addBookmark(page);
   }
 
-  Widget _emptyNote(BuildContext context, String text) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Text(
-        text,
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium,
+  void _toggleFavorite(BuildContext context, bool isFavorite) {
+    final saved = SavedAyah(
+      surah: ayah.surah,
+      number: ayah.number,
+      page: ayah.page,
+      surahName: surahName,
+      text: ayah.text,
+    );
+    SavedStore.toggleFavorite(saved);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          isFavorite ? 'تمت إزالة الآية من المفضلة' : 'تمت إضافة الآية إلى المفضلة',
+        ),
       ),
+    );
+  }
+
+  void _addBookmark(BuildContext context) {
+    SavedStore.addBookmark(ayah.page);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('تمت إضافة علامة على الصفحة ${ayah.page}')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final primary = theme.colorScheme.primary;
 
-    return ListView(
-      padding: const EdgeInsets.all(20),
-      children: [
-        Text('المفضلة', style: theme.textTheme.titleLarge),
-        const SizedBox(height: 8),
-        ValueListenableBuilder<List<SavedAyah>>(
-          valueListenable: SavedStore.favorites,
-          builder: (context, favorites, _) {
-            if (favorites.isEmpty) {
-              return _emptyNote(context, 'لا توجد آيات في المفضلة بعد.');
-            }
-            return Column(
-              children: favorites.map((a) {
-                return Card(
-                  child: ListTile(
-                    title: Text('${a.surahName} - آية ${a.number}'),
-                    subtitle: Text(
-                      a.text,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: TextDirection.rtl,
-                    ),
-                    trailing: IconButton(
-                      tooltip: 'حذف من المفضلة',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () =>
-                          SavedStore.removeFavorite(a.surah, a.number),
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-        const SizedBox(height: 24),
-        Row(
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Text('العلامات المرجعية', style: theme.textTheme.titleLarge),
+            Text(
+              '$surahName - آية ${ayah.number}',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: primary,
+                fontWeight: FontWeight.bold,
+              ),
             ),
-            FilledButton.icon(
-              onPressed: _addBookmark,
-              icon: const Icon(Icons.add),
-              label: const Text('إضافة'),
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                border: Border.all(color: primary.withValues(alpha: 0.4)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                ayah.text,
+                textAlign: TextAlign.center,
+                textDirection: TextDirection.rtl,
+                style: const TextStyle(fontSize: 22, height: 1.9),
+              ),
+            ),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<List<SavedAyah>>(
+              valueListenable: SavedStore.favorites,
+              builder: (context, favorites, _) {
+                final isFavorite = favorites.any(
+                  (a) => a.surah == ayah.surah && a.number == ayah.number,
+                );
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    isFavorite ? Icons.favorite : Icons.favorite_border,
+                    color: primary,
+                  ),
+                  title: Text(isFavorite ? 'في المفضلة' : 'إضافة إلى المفضلة'),
+                  onTap: () => _toggleFavorite(context, isFavorite),
+                );
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.bookmark_add_outlined, color: primary),
+              title: Text('علامة على الصفحة ${ayah.page}'),
+              onTap: () => _addBookmark(context),
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.copy_outlined, color: primary),
+              title: const Text('نسخ الآية'),
+              onTap: () => _copy(context),
+            ),
+            const ListTile(
+              contentPadding: EdgeInsets.zero,
+              enabled: false,
+              leading: Icon(Icons.menu_book_outlined),
+              title: Text('التفسير'),
+              subtitle: Text('قريبًا'),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        ValueListenableBuilder<List<int>>(
-          valueListenable: SavedStore.bookmarks,
-          builder: (context, bookmarks, _) {
-            if (bookmarks.isEmpty) {
-              return _emptyNote(context, 'لا توجد علامات مرجعية بعد.');
-            }
-            return Column(
-              children: bookmarks.map((page) {
-                return Card(
-                  child: ListTile(
-                    leading: const Icon(Icons.bookmark_rounded),
-                    title: Text('صفحة $page'),
-                    trailing: IconButton(
-                      tooltip: 'حذف العلامة',
-                      icon: const Icon(Icons.delete_outline),
-                      onPressed: () => SavedStore.removeBookmark(page),
-                    ),
-                  ),
-                );
-              }).toList(),
-            );
-          },
-        ),
-      ],
+      ),
     );
   }
 }
