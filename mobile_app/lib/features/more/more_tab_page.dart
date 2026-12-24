@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../settings/settings_page.dart';
+import 'about_page.dart';
 
 class MoreTabPage extends StatelessWidget {
   const MoreTabPage({super.key});
@@ -27,25 +28,19 @@ class MoreTabPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: cardColor,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'المظهر',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ValueListenableBuilder<ThemeMode>(
+        _Section(
+          title: 'المظهر',
+          subtitle: 'نهاري وليلي وتلقائي',
+          icon: Icons.palette_outlined,
+          initiallyExpanded: true,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+              child: ValueListenableBuilder<ThemeMode>(
                 valueListenable: themeModeNotifier,
                 builder: (context, mode, _) {
                   return SizedBox(
@@ -73,22 +68,32 @@ class MoreTabPage extends StatelessWidget {
                   );
                 },
               ),
-            ],
-          ),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        _MoreItem(
-          title: 'الحساب والدخول',
-          subtitle: 'تسجيل الدخول والمزامنة قريبًا',
+        _Section(
+          title: 'الحساب',
+          subtitle: 'تسجيل الدخول والمزامنة',
           icon: Icons.person_outline,
           cardColor: cardColor,
           textColor: textColor,
           secondaryColor: secondaryColor,
           accent: accent,
-          onTap: () => _showSoon(context, 'الحساب والدخول'),
+          children: [
+            _MoreItem(
+              title: 'الحساب والدخول',
+              subtitle: 'تسجيل الدخول والمزامنة قريبًا',
+              icon: Icons.person_outline,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () => _showSoon(context, 'الحساب والدخول'),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        _MoreItem(
+        _Section(
           title: 'الإعدادات',
           subtitle: 'المظهر والقراءة وعن التطبيق',
           icon: Icons.settings_outlined,
@@ -96,31 +101,50 @@ class MoreTabPage extends StatelessWidget {
           textColor: textColor,
           secondaryColor: secondaryColor,
           accent: accent,
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const SettingsPage(),
-              ),
-            );
-          },
+          children: [
+            _MoreItem(
+              title: 'الإعدادات',
+              subtitle: 'المظهر والقراءة وعن التطبيق',
+              icon: Icons.settings_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const SettingsPage(),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        _MoreItem(
+        _Section(
           title: 'حول التطبيق',
-          subtitle: 'الإصدار التجريبي 0.3.0',
+          subtitle: 'الإصدار التجريبي 0.3.0 والإسناد والتراخيص',
           icon: Icons.info_outline,
           cardColor: cardColor,
           textColor: textColor,
           secondaryColor: secondaryColor,
           accent: accent,
-          onTap: () {
-            showAboutDialog(
-              context: context,
-              applicationName: 'تَتْلُو',
-              applicationVersion: '0.3.0',
-              applicationLegalese: 'نسخة تجريبية غير منشورة',
-            );
-          },
+          children: [
+            _MoreItem(
+              title: 'حول تَتْلُو',
+              subtitle: 'الإصدار التجريبي 0.3.0 والإسناد',
+              icon: Icons.info_outline,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AboutPage(),
+                  ),
+                );
+              },
+            ),
+          ],
         ),
       ],
     );
@@ -133,8 +157,8 @@ class MoreTabPage extends StatelessWidget {
   }
 }
 
-class _MoreItem extends StatelessWidget {
-  const _MoreItem({
+class _Section extends StatelessWidget {
+  const _Section({
     required this.title,
     required this.subtitle,
     required this.icon,
@@ -142,7 +166,8 @@ class _MoreItem extends StatelessWidget {
     required this.textColor,
     required this.secondaryColor,
     required this.accent,
-    required this.onTap,
+    required this.children,
+    this.initiallyExpanded = false,
   });
 
   final String title;
@@ -152,47 +177,85 @@ class _MoreItem extends StatelessWidget {
   final Color textColor;
   final Color secondaryColor;
   final Color accent;
-  final VoidCallback onTap;
+  final List<Widget> children;
+  final bool initiallyExpanded;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: cardColor,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(icon, color: accent, size: 28),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(fontSize: 12, color: secondaryColor),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_left, color: secondaryColor),
-            ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Theme(
+        data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+        child: ExpansionTile(
+          initiallyExpanded: initiallyExpanded,
+          shape: const RoundedRectangleBorder(side: BorderSide.none),
+          collapsedShape: const RoundedRectangleBorder(side: BorderSide.none),
+          tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          childrenPadding: const EdgeInsets.only(bottom: 8),
+          leading: Icon(icon, color: accent),
+          title: Text(
+            title,
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              color: textColor,
+            ),
           ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(fontSize: 12, color: secondaryColor),
+          ),
+          iconColor: accent,
+          collapsedIconColor: secondaryColor,
+          children: children,
         ),
       ),
+    );
+  }
+}
+
+class _MoreItem extends StatelessWidget {
+  const _MoreItem({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.textColor,
+    required this.secondaryColor,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color textColor;
+  final Color secondaryColor;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 8),
+      leading: Icon(icon, color: accent, size: 26),
+      title: Text(
+        title,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: textColor,
+        ),
+      ),
+      subtitle: Text(
+        subtitle,
+        style: TextStyle(fontSize: 12, color: secondaryColor),
+      ),
+      trailing: Icon(Icons.chevron_left, color: secondaryColor),
+      onTap: onTap,
     );
   }
 }
