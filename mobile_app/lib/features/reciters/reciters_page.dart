@@ -19,15 +19,13 @@ class RecitersPage extends StatelessWidget {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-
           final reciters = snapshot.data ?? const <Reciter>[];
           if (reciters.isEmpty) {
             return _message(
-              'قائمة القراء لم تُضَف بعد.\n'
-              'تُضاف بعد التحقق من مصدر التلاوات وشروطه.',
+              'التلاوات قريبًا.\n'
+              'ستُضاف قائمة القراء بعد التحقق من مصدر التلاوات وشروطه.',
             );
           }
-
           return ListView.separated(
             itemCount: reciters.length,
             separatorBuilder: (context, index) => const Divider(height: 1),
