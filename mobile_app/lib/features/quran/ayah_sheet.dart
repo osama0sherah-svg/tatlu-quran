@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
 import '../../core/saved/saved_store.dart';
+import '../../core/theme/quran_text_style.dart';
 
 /// يفتح نافذة سفلية لآية واحدة: المفضلة، النسخ، العلامة المرجعية، والتفسير (قريبًا).
 Future<void> showAyahSheet(
@@ -92,7 +93,11 @@ class _AyahSheet extends StatelessWidget {
                 ayah.text,
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.rtl,
-                style: const TextStyle(fontSize: 22, height: 1.9),
+                style: const TextStyle(
+                  fontSize: 22,
+                  height: 1.9,
+                  fontFamily: kQuranFontFamily,
+                ),
               ),
             ),
             const SizedBox(height: 16),
