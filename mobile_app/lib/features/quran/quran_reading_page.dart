@@ -1,7 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import '../../core/quran/quran_repository.dart';
 import '../../core/theme/quran_text_style.dart';
 import '../search/search_page.dart';
@@ -21,11 +20,9 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   static const int _pageTotal = 604;
   static const double _minFont = 16;
   static const double _maxFont = 34;
-
   static const List<String> _arabicDigits = [
     '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
   ];
-
   static final RegExp _surahTag = RegExp(
     r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
   );
@@ -33,7 +30,6 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   final QuranRepository _repo = QuranRepository();
   final Map<int, String> _surahNames = {};
   final Map<int, TapGestureRecognizer> _tapRecognizers = {};
-
   late final PageController _pageController;
   late final Future<void> _loading;
 
@@ -45,6 +41,42 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     if (page < 1) return 1;
     if (page > _pageTotal) return _pageTotal;
     return page;
+  }
+
+  /// علامات التشكيل والمدّ التي تُتجاهل عند المقارنة.
+  static bool _isMark(int c) =>
+      (c >= 0x064B && c <= 0x065F) ||
+      c == 0x0670 ||
+      (c >= 0x06D6 && c <= 0x06ED);
+
+  /// يحوّل النص إلى رموز بعد حذف التشكيل والتطويل، وتوحيد ألف الوصل.
+  static List<int> _normalizeCodes(String text) {
+    final out = <int>[];
+    for (final c in text.runes) {
+      if (_isMark(c) || c == 0x0640) continue;
+      out.add(c == 0x0671 ? 0x0627 : c);
+    }
+    return out;
+  }
+
+  /// إن بدأ النص بالبسملة يرجع ما بعدها، وإلا يرجع النص كما هو.
+  static String _withoutBasmala(String text, List<int> basmalaCodes) {
+    final runes = text.runes.toList();
+    var matched = 0;
+    var i = 0;
+    while (i < runes.length && matched < basmalaCodes.length) {
+      final c = runes[i];
+      i++;
+      if (_isMark(c) || c == 0x0640) continue;
+      final n = c == 0x0671 ? 0x0627 : c;
+      if (n != basmalaCodes[matched]) return text;
+      matched++;
+    }
+    if (matched < basmalaCodes.length) return text;
+    while (i < runes.length && _isMark(runes[i])) {
+      i++;
+    }
+    return String.fromCharCodes(runes.sublist(i)).trimLeft();
   }
 
   @override
@@ -90,6 +122,17 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
 
   String _toArabic(int n) =>
       n.toString().split('').map((d) => _arabicDigits[int.parse(d)]).join();
+
+  /// نص البسملة مأخوذ من الآية الأولى في الفاتحة داخل ملف النص.
+  String _basmalaText() {
+    final first = _repo.ayahsOfSurah(1);
+    return first.isEmpty ? '' : first.first.text.trim();
+  }
+
+  List<int> _basmalaCodes() {
+    final raw = _basmalaText();
+    return raw.isEmpty ? const [] : _normalizeCodes(raw);
+  }
 
   TapGestureRecognizer _recognizerFor(Ayah ayah) {
     final key = ayah.surah * 1000 + ayah.number;
@@ -193,8 +236,27 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     );
   }
 
+  /// سطر البسملة المنفصل، في المنتصف، بخط القرآن.
+  Widget _basmalaLine(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.rtl,
+        style: TextStyle(
+          fontSize: _fontSize,
+          height: 2.0,
+          fontFamily: kQuranFontFamily,
+        ),
+      ),
+    );
+  }
+
   Widget _buildPage(int page) {
     final ayahs = _repo.ayahsOfPage(page);
+    final basmalaCodes = _basmalaCodes();
+    final basmalaText = _basmalaText();
     final children = <Widget>[];
     final spans = <InlineSpan>[];
 
@@ -218,13 +280,21 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     }
 
     for (final ayah in ayahs) {
+      var text = ayah.text;
       if (ayah.number == 1) {
         flush();
         children.add(_surahHeader(ayah.surah));
+        // الفاتحة: البسملة هي آيتها الأولى، فلا تُكرر.
+        // التوبة: لا بسملة فيها.
+        if (ayah.surah != 1 && ayah.surah != 9 && basmalaCodes.isNotEmpty) {
+          children.add(_basmalaLine(basmalaText));
+          text = _withoutBasmala(ayah.text, basmalaCodes);
+        }
       }
+      if (text.isEmpty) continue;
       spans.add(
         TextSpan(
-          text: '${ayah.text} ﴿${_toArabic(ayah.number)}﴾  ',
+          text: '$text ﴿${_toArabic(ayah.number)}﴾  ',
           recognizer: _recognizerFor(ayah),
         ),
       );
