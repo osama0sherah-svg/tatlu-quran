@@ -6,29 +6,41 @@ import '../../core/saved/saved_store.dart';
 import '../../core/theme/quran_text_style.dart';
 
 /// يفتح نافذة سفلية لآية واحدة: المفضلة، الملاحظات، العلامة المرجعية، النسخ، والتفسير (قريبًا).
+/// [displayText] نص الآية كما يُعرض (مثلًا بعد إزالة البسملة من أول آية السورة).
+/// إن لم يُمرَّر، يُستخدم نص الآية الأصلي.
 Future<void> showAyahSheet(
   BuildContext context,
   Ayah ayah,
-  String surahName,
-) {
+  String surahName, {
+  String? displayText,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     builder: (sheetContext) {
-      return _AyahSheet(ayah: ayah, surahName: surahName);
+      return _AyahSheet(
+        ayah: ayah,
+        surahName: surahName,
+        text: displayText ?? ayah.text,
+      );
     },
   );
 }
 
 class _AyahSheet extends StatelessWidget {
-  const _AyahSheet({required this.ayah, required this.surahName});
+  const _AyahSheet({
+    required this.ayah,
+    required this.surahName,
+    required this.text,
+  });
 
   final Ayah ayah;
   final String surahName;
+  final String text;
 
   String get _copyText =>
-      '${ayah.text} ﴿${ayah.number}﴾\n$surahName - صفحة ${ayah.page}';
+      '$text ﴿${ayah.number}﴾\n$surahName - صفحة ${ayah.page}';
 
   void _copy(BuildContext context) {
     Clipboard.setData(ClipboardData(text: _copyText));
@@ -43,7 +55,7 @@ class _AyahSheet extends StatelessWidget {
       number: ayah.number,
       page: ayah.page,
       surahName: surahName,
-      text: ayah.text,
+      text: text,
     );
     SavedStore.toggleFavorite(saved);
     ScaffoldMessenger.of(context).showSnackBar(
@@ -109,7 +121,7 @@ class _AyahSheet extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                ayah.text,
+                text,
                 textAlign: TextAlign.center,
                 textDirection: TextDirection.rtl,
                 style: const TextStyle(
