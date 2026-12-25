@@ -5,7 +5,7 @@ import '../../core/quran/quran_repository.dart';
 import '../../core/saved/saved_store.dart';
 import '../../core/theme/quran_text_style.dart';
 
-/// يفتح نافذة سفلية لآية واحدة: المفضلة، النسخ، العلامة المرجعية، والتفسير (قريبًا).
+/// يفتح نافذة سفلية لآية واحدة: المفضلة، الملاحظات، العلامة المرجعية، النسخ، والتفسير (قريبًا).
 Future<void> showAyahSheet(
   BuildContext context,
   Ayah ayah,
@@ -62,13 +62,32 @@ class _AyahSheet extends StatelessWidget {
     );
   }
 
+  Future<void> _addNote(BuildContext context) async {
+    final draft = await showDialog<_NoteDraft>(
+      context: context,
+      builder: (_) => _NoteEditorDialog(
+        heading: '$surahName - آية ${ayah.number}',
+      ),
+    );
+    if (draft == null || !context.mounted) return;
+    SavedStore.addAyahNote(
+      surah: ayah.surah,
+      number: ayah.number,
+      title: draft.title,
+      body: draft.body,
+    );
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('تمت إضافة الملاحظة')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
 
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -118,6 +137,32 @@ class _AyahSheet extends StatelessWidget {
                 );
               },
             ),
+            ValueListenableBuilder<List<AyahNote>>(
+              valueListenable: SavedStore.notes,
+              builder: (context, allNotes, _) {
+                final mine = allNotes
+                    .where((n) => n.surah == ayah.surah && n.number == ayah.number)
+                    .toList();
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.edit_note, color: primary),
+                      title: const Text('إضافة ملاحظة'),
+                      subtitle: Text(
+                        mine.isEmpty
+                            ? 'لا توجد ملاحظات على هذه الآية'
+                            : 'عدد ملاحظاتك على هذه الآية: ${mine.length}',
+                      ),
+                      onTap: () => _addNote(context),
+                    ),
+                    for (final note in mine)
+                      _NoteTile(note: note, primary: primary),
+                  ],
+                );
+              },
+            ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.bookmark_add_outlined, color: primary),
@@ -140,6 +185,139 @@ class _AyahSheet extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// عرض ملاحظة واحدة مرتبطة بالآية مع زر حذف.
+class _NoteTile extends StatelessWidget {
+  const _NoteTile({required this.note, required this.primary});
+
+  final AyahNote note;
+  final Color primary;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        border: Border.all(color: primary.withValues(alpha: 0.3)),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (note.title.isNotEmpty)
+                  Text(
+                    note.title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: primary,
+                    ),
+                  ),
+                Text(
+                  note.body,
+                  textDirection: TextDirection.rtl,
+                  style: const TextStyle(height: 1.6),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'حذف الملاحظة',
+            icon: const Icon(Icons.delete_outline),
+            onPressed: () => SavedStore.removeNote(note.id),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoteDraft {
+  const _NoteDraft({required this.title, required this.body});
+
+  final String title;
+  final String body;
+}
+
+/// نافذة كتابة الملاحظة. تملك المتحكمات بنفسها، فتُتلف مع إغلاق النافذة.
+class _NoteEditorDialog extends StatefulWidget {
+  const _NoteEditorDialog({required this.heading});
+
+  final String heading;
+
+  @override
+  State<_NoteEditorDialog> createState() => _NoteEditorDialogState();
+}
+
+class _NoteEditorDialogState extends State<_NoteEditorDialog> {
+  final TextEditingController _titleController = TextEditingController();
+  final TextEditingController _bodyController = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _bodyController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final body = _bodyController.text.trim();
+    if (body.isEmpty) {
+      setState(() => _error = 'اكتب نص الملاحظة');
+      return;
+    }
+    Navigator.of(context).pop(
+      _NoteDraft(title: _titleController.text.trim(), body: body),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.heading),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _titleController,
+              decoration: const InputDecoration(
+                labelText: 'عنوان (اختياري)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _bodyController,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              decoration: InputDecoration(
+                labelText: 'نص الملاحظة',
+                border: const OutlineInputBorder(),
+                errorText: _error,
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _save,
+          child: const Text('حفظ'),
+        ),
+      ],
     );
   }
 }
