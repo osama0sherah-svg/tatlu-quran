@@ -1,15 +1,18 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import '../../core/quran/quran_repository.dart';
+import '../../core/quran/quran_structure.dart';
 import '../../core/theme/quran_text_style.dart';
 import '../search/search_page.dart';
 import 'ayah_sheet.dart';
+import 'quran_index_sheet.dart';
 
+/// القراءة النصية المتتابعة: كل صفحة تعرض آياتها، مع الفهرس والبحث وتكبير الخط.
 class QuranReadingPage extends StatefulWidget {
   const QuranReadingPage({super.key, this.initialPage});
 
-  /// رقم الصفحة الذي تبدأ منه القراءة (اختياري، الافتراضي 1).
   final int? initialPage;
 
   @override
@@ -20,70 +23,29 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   static const int _pageTotal = 604;
   static const double _minFont = 16;
   static const double _maxFont = 34;
-  static const List<String> _arabicDigits = [
-    '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
-  ];
+  static const String _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
   static final RegExp _surahTag = RegExp(
     r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
   );
 
   final QuranRepository _repo = QuranRepository();
-  final Map<int, String> _surahNames = {};
   final Map<int, TapGestureRecognizer> _tapRecognizers = {};
+
   late final PageController _pageController;
   late final Future<void> _loading;
 
+  Map<int, String> _surahNames = {};
+  String _basmalaText = '';
+  List<int> _basmalaCodes = const [];
   double _fontSize = 22;
   int _currentPage = 1;
-
-  /// يحصر رقم الصفحة بين 1 و604 ويرجع int دائمًا.
-  static int _clampPage(int page) {
-    if (page < 1) return 1;
-    if (page > _pageTotal) return _pageTotal;
-    return page;
-  }
-
-  /// علامات التشكيل والمدّ التي تُتجاهل عند المقارنة.
-  static bool _isMark(int c) =>
-      (c >= 0x064B && c <= 0x065F) ||
-      c == 0x0670 ||
-      (c >= 0x06D6 && c <= 0x06ED);
-
-  /// يحوّل النص إلى رموز بعد حذف التشكيل والتطويل، وتوحيد ألف الوصل.
-  static List<int> _normalizeCodes(String text) {
-    final out = <int>[];
-    for (final c in text.runes) {
-      if (_isMark(c) || c == 0x0640) continue;
-      out.add(c == 0x0671 ? 0x0627 : c);
-    }
-    return out;
-  }
-
-  /// إن بدأ النص بالبسملة يرجع ما بعدها، وإلا يرجع النص كما هو.
-  static String _withoutBasmala(String text, List<int> basmalaCodes) {
-    final runes = text.runes.toList();
-    var matched = 0;
-    var i = 0;
-    while (i < runes.length && matched < basmalaCodes.length) {
-      final c = runes[i];
-      i++;
-      if (_isMark(c) || c == 0x0640) continue;
-      final n = c == 0x0671 ? 0x0627 : c;
-      if (n != basmalaCodes[matched]) return text;
-      matched++;
-    }
-    if (matched < basmalaCodes.length) return text;
-    while (i < runes.length && _isMark(runes[i])) {
-      i++;
-    }
-    return String.fromCharCodes(runes.sublist(i)).trimLeft();
-  }
 
   @override
   void initState() {
     super.initState();
-    _currentPage = _clampPage(widget.initialPage ?? 1);
-    _pageController = PageController(initialPage: _currentPage - 1);
+    final start = _clampPage(widget.initialPage ?? 1);
+    _currentPage = start;
+    _pageController = PageController(initialPage: start - 1);
     _loading = _load();
   }
 
@@ -96,129 +58,167 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     super.dispose();
   }
 
+  // ---------- أدوات عامة ----------
+
+  static int _clampPage(int page) {
+    if (page < 1) return 1;
+    if (page > _pageTotal) return _pageTotal;
+    return page;
+  }
+
+  static bool _isMark(int c) {
+    return (c >= 0x064B && c <= 0x065F) ||
+        c == 0x0670 ||
+        (c >= 0x06D6 && c <= 0x06ED);
+  }
+
+  /// حروف النص بعد حذف التشكيل والتطويل، مع توحيد الألف الوصلية.
+  static List<int> _normalizeCodes(String text) {
+    final out = <int>[];
+    for (final c in text.runes) {
+      if (_isMark(c) || c == 0x0640) continue;
+      out.add(c == 0x0671 ? 0x0627 : c);
+    }
+    return out;
+  }
+
+  /// يحذف البسملة من بداية النص إن وُجدت، ويعيد النص كما هو إن لم تكن موجودة.
+  static String _withoutBasmala(String text, List<int> basmalaCodes) {
+    if (basmalaCodes.isEmpty) return text;
+    final runes = text.runes.toList();
+    var i = 0;
+    var j = 0;
+    while (j < basmalaCodes.length) {
+      if (i >= runes.length) return text;
+      final c = runes[i];
+      if (_isMark(c) || c == 0x0640) {
+        i++;
+        continue;
+      }
+      final normalized = c == 0x0671 ? 0x0627 : c;
+      if (normalized != basmalaCodes[j]) return text;
+      i++;
+      j++;
+    }
+    while (i < runes.length &&
+        (_isMark(runes[i]) || runes[i] == 0x20 || runes[i] == 0x0640)) {
+      i++;
+    }
+    return String.fromCharCodes(runes.sublist(i)).trimLeft();
+  }
+
+  String _toArabic(int n) {
+    return n
+        .toString()
+        .split('')
+        .map((d) => _arabicDigits[int.parse(d)])
+        .join();
+  }
+
+  // ---------- تحميل البيانات ----------
+
   Future<void> _load() async {
     await _repo.loadAyahs();
     final xml = await rootBundle.loadString(QuranRepository.metadataAssetPath);
-    for (final match in _surahTag.allMatches(xml)) {
-      _surahNames[int.parse(match.group(1)!)] = match.group(2)!;
-    }
+    _surahNames = {
+      for (final m in _surahTag.allMatches(xml))
+        int.parse(m.group(1)!): m.group(2)!,
+    };
+    await QuranStructure.load(_repo);
+    final first = _repo.ayahsOfSurah(1);
+    _basmalaText = first.isEmpty ? '' : first.first.text.trim();
+    _basmalaCodes = _normalizeCodes(_basmalaText);
   }
 
   String _surahName(int surah) => _surahNames[surah] ?? 'سورة $surah';
 
   int _firstPageOfSurah(int surah) {
-    final list = _repo.ayahsOfSurah(surah);
-    return list.isEmpty ? 1 : list.first.page;
+    final ayahs = _repo.ayahsOfSurah(surah);
+    return ayahs.isEmpty ? 1 : ayahs.first.page;
   }
 
-  int _surahOfCurrentPage() {
-    final list = _repo.ayahsOfPage(_currentPage);
-    return list.isEmpty ? 1 : list.first.surah;
+  int _surahOfPage(int page) {
+    final ayahs = _repo.ayahsOfPage(page);
+    return ayahs.isEmpty ? 1 : ayahs.first.surah;
   }
+
+  /// نص الآية كما يُعرض: أول آية في السور غير الفاتحة والتوبة بلا بسملة.
+  String _displayText(Ayah ayah) {
+    if (ayah.number == 1 && ayah.surah != 1 && ayah.surah != 9) {
+      return _withoutBasmala(ayah.text, _basmalaCodes);
+    }
+    return ayah.text;
+  }
+
+  // ---------- التنقل ----------
 
   void _goToPage(int page) {
-    _pageController.jumpToPage(_clampPage(page) - 1);
+    final target = _clampPage(page);
+    if (_pageController.hasClients) {
+      _pageController.jumpToPage(target - 1);
+    }
+    setState(() => _currentPage = target);
   }
 
-  String _toArabic(int n) =>
-      n.toString().split('').map((d) => _arabicDigits[int.parse(d)]).join();
-
-  /// نص البسملة مأخوذ من الآية الأولى في الفاتحة داخل ملف النص.
-  String _basmalaText() {
-    final first = _repo.ayahsOfSurah(1);
-    return first.isEmpty ? '' : first.first.text.trim();
-  }
-
-  List<int> _basmalaCodes() {
-    final raw = _basmalaText();
-    return raw.isEmpty ? const [] : _normalizeCodes(raw);
-  }
-
-  TapGestureRecognizer _recognizerFor(Ayah ayah) {
-    final key = ayah.surah * 1000 + ayah.number;
-    return _tapRecognizers.putIfAbsent(key, () {
-      return TapGestureRecognizer()
-        ..onTap = () => showAyahSheet(
-              context,
-              ayah,
-              _surahName(ayah.surah),
-            );
-    });
-  }
-
-  Future<void> _openSurahIndex() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      builder: (ctx) {
-        return SizedBox(
-          height: MediaQuery.of(ctx).size.height * 0.7,
-          child: ListView.builder(
-            itemCount: 114,
-            itemBuilder: (_, i) {
-              final surah = i + 1;
-              return ListTile(
-                leading: CircleAvatar(child: Text('$surah')),
-                title: Text(_surahName(surah)),
-                subtitle: Text('الصفحة ${_firstPageOfSurah(surah)}'),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _goToPage(_firstPageOfSurah(surah));
-                },
-              );
-            },
-          ),
-        );
-      },
+  Future<void> _openIndex() async {
+    final page = await showQuranIndexSheet(
+      context,
+      surahName: _surahName,
+      firstPageOfSurah: _firstPageOfSurah,
     );
+    if (page != null) _goToPage(page);
   }
 
   Future<void> _openSearch() async {
-    final page = await Navigator.push<int>(
-      context,
-      MaterialPageRoute(builder: (_) => const SearchPage()),
+    final page = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(builder: (_) => SearchPage()),
     );
     if (page != null) _goToPage(page);
   }
 
   Future<void> _askPage() async {
-    final controller = TextEditingController();
-    final value = await showDialog<int>(
+    final page = await showDialog<int>(
       context: context,
-      builder: (ctx) {
-        return AlertDialog(
-          title: const Text('الذهاب إلى صفحة'),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: InputDecoration(hintText: '1 - $_pageTotal'),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('إلغاء'),
-            ),
-            TextButton(
-              onPressed: () {
-                final n = int.tryParse(controller.text);
-                if (n == null || n < 1 || n > _pageTotal) return;
-                Navigator.pop(ctx, n);
-              },
-              child: const Text('اذهب'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const _PageJumpDialog(total: _pageTotal),
     );
-    controller.dispose();
-    if (value != null) _goToPage(value);
+    if (page != null) _goToPage(page);
+  }
+
+  void _changeFont(double delta) {
+    final next = _fontSize + delta;
+    setState(() {
+      if (next < _minFont) {
+        _fontSize = _minFont;
+      } else if (next > _maxFont) {
+        _fontSize = _maxFont;
+      } else {
+        _fontSize = next;
+      }
+    });
+  }
+
+  // ---------- بناء الصفحة ----------
+
+  TapGestureRecognizer _recognizerFor(Ayah ayah) {
+    final key = ayah.surah * 1000 + ayah.number;
+    return _tapRecognizers.putIfAbsent(key, () {
+      return TapGestureRecognizer()
+        ..onTap = () {
+          if (!mounted) return;
+          showAyahSheet(
+            context,
+            ayah,
+            _surahName(ayah.surah),
+            displayText: _displayText(ayah),
+          );
+        };
+    });
   }
 
   Widget _surahHeader(int surah) {
     final primary = Theme.of(context).colorScheme.primary;
     return Container(
-      margin: const EdgeInsets.symmetric(vertical: 12),
+      margin: const EdgeInsets.symmetric(vertical: 10),
       padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
       decoration: BoxDecoration(
         border: Border.all(color: primary),
@@ -228,26 +228,25 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         _surahName(surah),
         textAlign: TextAlign.center,
         style: TextStyle(
+          color: primary,
           fontSize: 20,
           fontWeight: FontWeight.bold,
-          color: primary,
         ),
       ),
     );
   }
 
-  /// سطر البسملة المنفصل، في المنتصف، بخط القرآن.
   Widget _basmalaLine(String text) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Text(
         text,
         textAlign: TextAlign.center,
         textDirection: TextDirection.rtl,
         style: TextStyle(
+          fontFamily: kQuranFontFamily,
           fontSize: _fontSize,
           height: 2.0,
-          fontFamily: kQuranFontFamily,
         ),
       ),
     );
@@ -255,46 +254,39 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
 
   Widget _buildPage(int page) {
     final ayahs = _repo.ayahsOfPage(page);
-    final basmalaCodes = _basmalaCodes();
-    final basmalaText = _basmalaText();
     final children = <Widget>[];
-    final spans = <InlineSpan>[];
+    var spans = <InlineSpan>[];
 
     void flush() {
       if (spans.isEmpty) return;
       children.add(
         Text.rich(
           TextSpan(
-            children: List<InlineSpan>.of(spans),
             style: TextStyle(
+              fontFamily: kQuranFontFamily,
               fontSize: _fontSize,
               height: 2.0,
-              fontFamily: kQuranFontFamily,
             ),
+            children: spans,
           ),
           textAlign: TextAlign.justify,
           textDirection: TextDirection.rtl,
         ),
       );
-      spans.clear();
+      spans = <InlineSpan>[];
     }
 
     for (final ayah in ayahs) {
-      var text = ayah.text;
       if (ayah.number == 1) {
         flush();
         children.add(_surahHeader(ayah.surah));
-        // الفاتحة: البسملة هي آيتها الأولى، فلا تُكرر.
-        // التوبة: لا بسملة فيها.
-        if (ayah.surah != 1 && ayah.surah != 9 && basmalaCodes.isNotEmpty) {
-          children.add(_basmalaLine(basmalaText));
-          text = _withoutBasmala(ayah.text, basmalaCodes);
+        if (ayah.surah != 1 && ayah.surah != 9 && _basmalaCodes.isNotEmpty) {
+          children.add(_basmalaLine(_basmalaText));
         }
       }
-      if (text.isEmpty) continue;
       spans.add(
         TextSpan(
-          text: '$text ﴿${_toArabic(ayah.number)}﴾  ',
+          text: '${_displayText(ayah)} ﴿${_toArabic(ayah.number)}﴾  ',
           recognizer: _recognizerFor(ayah),
         ),
       );
@@ -307,12 +299,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     );
   }
 
-  Scaffold _loadingScaffold(Widget body) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('القراءة النصية')),
-      body: body,
-    );
-  }
+  // ---------- الواجهة ----------
 
   @override
   Widget build(BuildContext context) {
@@ -320,36 +307,27 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
       future: _loading,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          return _loadingScaffold(
-            Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Text(
-                  'تعذّر تحميل القرآن:\n${snapshot.error}',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ),
+          return Scaffold(
+            appBar: AppBar(title: const Text('القراءة النصية')),
+            body: Center(child: Text('تعذر تحميل النص: ${snapshot.error}')),
           );
         }
         if (snapshot.connectionState != ConnectionState.done) {
-          return _loadingScaffold(
-            const Center(child: CircularProgressIndicator()),
+          return Scaffold(
+            appBar: AppBar(title: const Text('القراءة النصية')),
+            body: const Center(child: CircularProgressIndicator()),
           );
         }
-        return _buildReader(context);
+        return _buildReader();
       },
     );
   }
 
-  Widget _buildReader(BuildContext context) {
-    final surah = _surahOfCurrentPage();
+  Widget _buildReader() {
+    final surah = _surahOfPage(_currentPage);
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          '${_surahName(surah)} - صفحة $_currentPage',
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: Text('${_surahName(surah)} - صفحة $_currentPage'),
         actions: [
           IconButton(
             tooltip: 'بحث',
@@ -359,21 +337,17 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
           IconButton(
             tooltip: 'تصغير الخط',
             icon: const Icon(Icons.text_decrease),
-            onPressed: _fontSize > _minFont
-                ? () => setState(() => _fontSize -= 2)
-                : null,
+            onPressed: () => _changeFont(-2),
           ),
           IconButton(
             tooltip: 'تكبير الخط',
             icon: const Icon(Icons.text_increase),
-            onPressed: _fontSize < _maxFont
-                ? () => setState(() => _fontSize += 2)
-                : null,
+            onPressed: () => _changeFont(2),
           ),
           IconButton(
-            tooltip: 'فهرس السور',
+            tooltip: 'فهرس السور والأجزاء والأحزاب',
             icon: const Icon(Icons.list),
-            onPressed: _openSurahIndex,
+            onPressed: _openIndex,
           ),
         ],
       ),
@@ -387,7 +361,6 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8),
           child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               IconButton(
                 tooltip: 'الصفحة السابقة',
@@ -396,9 +369,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
                     ? () => _goToPage(_currentPage - 1)
                     : null,
               ),
-              TextButton(
-                onPressed: _askPage,
-                child: Text('الصفحة $_currentPage من $_pageTotal'),
+              Expanded(
+                child: TextButton(
+                  onPressed: _askPage,
+                  child: Text('الصفحة $_currentPage من $_pageTotal'),
+                ),
               ),
               IconButton(
                 tooltip: 'الصفحة التالية',
@@ -411,6 +386,82 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// نافذة الانتقال إلى صفحة. تملك المتحكم بنفسها، فتُتلف مع إغلاقها.
+class _PageJumpDialog extends StatefulWidget {
+  const _PageJumpDialog({required this.total});
+
+  final int total;
+
+  @override
+  State<_PageJumpDialog> createState() => _PageJumpDialogState();
+}
+
+class _PageJumpDialogState extends State<_PageJumpDialog> {
+  static const String _arabicDigits = '٠١٢٣٤٥٦٧٨٩';
+
+  final TextEditingController _controller = TextEditingController();
+  String? _error;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  /// يقبل الأرقام اللاتينية والعربية.
+  int? _parse(String input) {
+    final buffer = StringBuffer();
+    for (final ch in input.trim().split('')) {
+      final arabicIndex = _arabicDigits.indexOf(ch);
+      if (arabicIndex >= 0) {
+        buffer.write(arabicIndex);
+      } else if ('0123456789'.contains(ch)) {
+        buffer.write(ch);
+      } else {
+        return null;
+      }
+    }
+    return int.tryParse(buffer.toString());
+  }
+
+  void _submit() {
+    final page = _parse(_controller.text);
+    if (page == null || page < 1 || page > widget.total) {
+      setState(() => _error = 'أدخل رقمًا من 1 إلى ${widget.total}');
+      return;
+    }
+    Navigator.of(context).pop(page);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('الانتقال إلى صفحة'),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        onSubmitted: (_) => _submit(),
+        decoration: InputDecoration(
+          labelText: '1 - ${widget.total}',
+          border: const OutlineInputBorder(),
+          errorText: _error,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('انتقال'),
+        ),
+      ],
     );
   }
 }
