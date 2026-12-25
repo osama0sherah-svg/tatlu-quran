@@ -44,6 +44,8 @@ class AyahNote {
     required this.title,
     required this.body,
     required this.updatedAt,
+    this.surah,
+    this.number,
   });
 
   final int id;
@@ -51,20 +53,34 @@ class AyahNote {
   final String body;
   final DateTime updatedAt;
 
+  /// رقم السورة المرتبطة بالملاحظة. null للملاحظات القديمة أو العامة.
+  final int? surah;
+
+  /// رقم الآية المرتبطة بالملاحظة. null للملاحظات القديمة أو العامة.
+  final int? number;
+
+  bool get isLinkedToAyah => surah != null && number != null;
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'title': title,
         'body': body,
         'updatedAt': updatedAt.toIso8601String(),
+        if (surah != null) 'surah': surah,
+        if (number != null) 'number': number,
       };
 
   factory AyahNote.fromJson(Map<String, dynamic> json) {
+    final rawSurah = json['surah'];
+    final rawNumber = json['number'];
     return AyahNote(
       id: json['id'] as int,
-      title: json['title'] as String,
-      body: json['body'] as String,
+      title: json['title'] as String? ?? '',
+      body: json['body'] as String? ?? '',
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
           DateTime.now(),
+      surah: rawSurah is int ? rawSurah : null,
+      number: rawNumber is int ? rawNumber : null,
     );
   }
 }
@@ -130,20 +146,49 @@ class SavedStore {
     _saveBookmarks();
   }
 
-  static void addNote({required String title, required String body}) {
+  /// ملاحظة عامة، أو ملاحظة مرتبطة بآية إذا مُرّر surah و number.
+  static void addNote({
+    required String title,
+    required String body,
+    int? surah,
+    int? number,
+  }) {
     final now = DateTime.now();
     final note = AyahNote(
       id: now.microsecondsSinceEpoch,
       title: title.trim(),
       body: body.trim(),
       updatedAt: now,
+      surah: surah,
+      number: number,
     );
     notes.value = [note, ...notes.value];
     _saveNotes();
   }
 
-  static void updateNote(int id,
-      {required String title, required String body}) {
+  /// اختصار لإضافة ملاحظة مرتبطة بآية محددة.
+  static void addAyahNote({
+    required int surah,
+    required int number,
+    required String title,
+    required String body,
+  }) {
+    addNote(title: title, body: body, surah: surah, number: number);
+  }
+
+  /// يرجع ملاحظات آية معينة، الأحدث أولًا.
+  static List<AyahNote> notesForAyah(int surah, int number) {
+    return notes.value
+        .where((n) => n.surah == surah && n.number == number)
+        .toList();
+  }
+
+  /// يعدّل نص الملاحظة، ويحتفظ بربطها بالآية إن وُجد.
+  static void updateNote(
+    int id, {
+    required String title,
+    required String body,
+  }) {
     notes.value = notes.value.map((n) {
       if (n.id != id) return n;
       return AyahNote(
@@ -151,6 +196,8 @@ class SavedStore {
         title: title.trim(),
         body: body.trim(),
         updatedAt: DateTime.now(),
+        surah: n.surah,
+        number: n.number,
       );
     }).toList();
     _saveNotes();
