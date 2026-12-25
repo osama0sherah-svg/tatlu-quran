@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'privacy_page.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -85,6 +86,46 @@ class AboutPage extends StatelessWidget {
             cardColor: cardColor,
             textColor: textColor,
             secondaryColor: secondaryColor,
+          ),
+          const SizedBox(height: 12),
+          _InfoCard(
+            title: 'خط النص القرآني',
+            body: 'خط Amiri Quran، مرخّص بموجب SIL Open Font License 1.1.',
+            cardColor: cardColor,
+            textColor: textColor,
+            secondaryColor: secondaryColor,
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: ListTile(
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              leading: Icon(Icons.shield_outlined, color: accent),
+              title: Text(
+                'الخصوصية والأمان',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  color: textColor,
+                ),
+              ),
+              subtitle: Text(
+                'ما الذي يُحفظ على هاتفك وما الذي لا يُرسل',
+                style: TextStyle(fontSize: 12, color: secondaryColor),
+              ),
+              trailing: Icon(Icons.chevron_left, color: secondaryColor),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const PrivacyPage(),
+                  ),
+                );
+              },
+            ),
           ),
           const SizedBox(height: 12),
           _InfoCard(
