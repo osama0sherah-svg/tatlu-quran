@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
+import '../../core/theme/quran_text_style.dart';
 import '../search/search_page.dart';
 import 'ayah_sheet.dart';
 
@@ -20,9 +21,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   static const int _pageTotal = 604;
   static const double _minFont = 16;
   static const double _maxFont = 34;
+
   static const List<String> _arabicDigits = [
     '٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩',
   ];
+
   static final RegExp _surahTag = RegExp(
     r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
   );
@@ -30,8 +33,10 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   final QuranRepository _repo = QuranRepository();
   final Map<int, String> _surahNames = {};
   final Map<int, TapGestureRecognizer> _tapRecognizers = {};
+
   late final PageController _pageController;
   late final Future<void> _loading;
+
   double _fontSize = 22;
   int _currentPage = 1;
 
@@ -199,7 +204,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         Text.rich(
           TextSpan(
             children: List<InlineSpan>.of(spans),
-            style: TextStyle(fontSize: _fontSize, height: 2.0),
+            style: TextStyle(
+              fontSize: _fontSize,
+              height: 2.0,
+              fontFamily: kQuranFontFamily,
+            ),
           ),
           textAlign: TextAlign.justify,
           textDirection: TextDirection.rtl,
@@ -265,7 +274,6 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
 
   Widget _buildReader(BuildContext context) {
     final surah = _surahOfCurrentPage();
-
     return Scaffold(
       appBar: AppBar(
         title: Text(
