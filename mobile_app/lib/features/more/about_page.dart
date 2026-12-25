@@ -1,141 +1,184 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../core/theme/app_theme.dart';
+import '../../core/quran/quran_integrity.dart';
 import 'privacy_page.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
 
-  static const String appVersion = '0.3.0';
-  static const String tanzilUrl = 'https://tanzil.net';
+  Future<void> _runCheck(BuildContext context) async {
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const AlertDialog(
+        content: Row(
+          children: [
+            CircularProgressIndicator(),
+            SizedBox(width: 16),
+            Text('جارٍ الفحص...'),
+          ],
+        ),
+      ),
+    );
+
+    final result = await QuranIntegrityCheck.run();
+
+    if (!context.mounted) return;
+    Navigator.of(context, rootNavigator: true).pop();
+
+    if (!context.mounted) return;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(result.passed ? 'الفحص ناجح' : 'الفحص فيه ملاحظات'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final line in result.lines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Text(line),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('إغلاق'),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = isDark ? AppColors.nightCard : AppColors.dayCard;
-    final textColor = isDark ? AppColors.nightText : AppColors.deepPetrol;
-    final secondaryColor =
-        isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
-    final accent = isDark ? AppColors.nightAccent : AppColors.darkGold;
+    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(title: const Text('حول التطبيق')),
       body: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.all(16),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'تَتْلُو',
-                  style: TextStyle(
-                    fontSize: 32,
-                    fontWeight: FontWeight.w800,
-                    color: accent,
-                  ),
+          Column(
+            children: [
+              Text(
+                'تَتْلُو',
+                style: theme.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  'فَيَطْمَئِنُّ قَلْبُكَ',
-                  style: TextStyle(fontSize: 16, color: textColor),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'الإصدار التجريبي $appVersion',
-                  style: TextStyle(fontSize: 13, color: secondaryColor),
-                ),
-                Text(
-                  'نسخة تجريبية غير منشورة',
-                  style: TextStyle(fontSize: 12, color: secondaryColor),
-                ),
-              ],
-            ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'فَيَطْمَئِنُّ قَلْبُكَ',
+                style: theme.textTheme.titleMedium,
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'الإصدار 0.3.0 — نسخة تجريبية غير منشورة',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
+
           _InfoCard(
             title: 'نص القرآن الكريم',
-            body:
-                'نص القرآن بالرسم العثماني، وبيانات السور والأجزاء والأحزاب: مشروع تنزيل (Tanzil Project).\n'
-                'الموقع: tanzil.net\n'
-                'الترخيص: Creative Commons Attribution 3.0\n\n'
-                'النص في التطبيق كما هو دون أي تعديل.',
-            cardColor: cardColor,
-            textColor: textColor,
-            secondaryColor: secondaryColor,
-            action: TextButton.icon(
-              onPressed: () {
-                Clipboard.setData(const ClipboardData(text: tanzilUrl));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('تم نسخ رابط تنزيل')),
-                );
-              },
-              icon: Icon(Icons.copy, color: accent, size: 18),
-              label: Text('نسخ رابط Tanzil', style: TextStyle(color: accent)),
-            ),
+            children: [
+              const Text(
+                'نص القرآن بالرسم العثماني، وبيانات السور والأجزاء والأحزاب: '
+                'مشروع تنزيل (Tanzil Project).',
+              ),
+              const SizedBox(height: 6),
+              const Text('الموقع: tanzil.net'),
+              const Text('الترخيص: Creative Commons Attribution 3.0'),
+              const Text('النص في التطبيق كما هو دون أي تعديل.'),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.copy),
+                label: const Text('نسخ رابط Tanzil'),
+                onPressed: () {
+                  Clipboard.setData(
+                    const ClipboardData(text: 'https://tanzil.net'),
+                  );
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('تم نسخ الرابط')),
+                  );
+                },
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+
           _InfoCard(
             title: 'خط الواجهة',
-            body: 'خط Tajawal، مرخّص بموجب SIL Open Font License 1.1.',
-            cardColor: cardColor,
-            textColor: textColor,
-            secondaryColor: secondaryColor,
+            children: const [
+              Text(
+                'الواجهة بخط Tajawal، مرخّص بموجب SIL Open Font License 1.1.',
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+
           _InfoCard(
             title: 'خط النص القرآني',
-            body: 'خط Amiri Quran، مرخّص بموجب SIL Open Font License 1.1.',
-            cardColor: cardColor,
-            textColor: textColor,
-            secondaryColor: secondaryColor,
-          ),
-          const SizedBox(height: 12),
-          Container(
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: ListTile(
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Icon(Icons.shield_outlined, color: accent),
-              title: Text(
-                'الخصوصية والأمان',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                  color: textColor,
-                ),
+            children: const [
+              Text(
+                'النص القرآني بخط Amiri Quran، مرخّص بموجب SIL Open Font '
+                'License 1.1. حقوق الخط لـ The Amiri Quran Project Authors.',
               ),
-              subtitle: Text(
-                'ما الذي يُحفظ على هاتفك وما الذي لا يُرسل',
-                style: TextStyle(fontSize: 12, color: secondaryColor),
-              ),
-              trailing: Icon(Icons.chevron_left, color: secondaryColor),
-              onTap: () {
-                Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const PrivacyPage(),
-                  ),
-                );
-              },
-            ),
+              SizedBox(height: 6),
+              Text('المصدر: github.com/aliftype/amiri'),
+            ],
           ),
-          const SizedBox(height: 12),
+
+          _InfoCard(
+            title: 'الخصوصية والأمان',
+            children: [
+              const Text(
+                'كل بياناتك تبقى على هاتفك، ولا يرسل التطبيق أي شيء دون علمك.',
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.privacy_tip_outlined),
+                label: const Text('اقرأ سياسة الخصوصية'),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PrivacyPage()),
+                  );
+                },
+              ),
+            ],
+          ),
+
+          _InfoCard(
+            title: 'فحص سلامة النص',
+            children: [
+              const Text(
+                'يفحص عدد السور والآيات وتسلسلها، ويطابق عدد آيات كل سورة '
+                'وعدد الأجزاء والأحزاب والصفحات مع بيانات الملف. '
+                'الفحص يعمل محليًا دون إنترنت، ولا يعدّل النص.',
+              ),
+              const SizedBox(height: 10),
+              FilledButton.icon(
+                icon: const Icon(Icons.verified_outlined),
+                label: const Text('تشغيل الفحص'),
+                onPressed: () => _runCheck(context),
+              ),
+            ],
+          ),
+
           _InfoCard(
             title: 'محتويات أخرى',
-            body:
-                'تراخيص التفسير والأذكار والتلاوات لم تُضَف بعد، وستظهر هنا بعد اعتمادها. '
-                'لا يوجد حاليًا محتوى من هذه المصادر داخل التطبيق.',
-            cardColor: cardColor,
-            textColor: textColor,
-            secondaryColor: secondaryColor,
+            children: const [
+              Text(
+                'تراخيص التفسير والأذكار والتلاوات لم تُضَف بعد، '
+                'وستُضاف بعد التحقق من مصادرها وشروطها.',
+              ),
+            ],
           ),
         ],
       ),
@@ -144,51 +187,32 @@ class AboutPage extends StatelessWidget {
 }
 
 class _InfoCard extends StatelessWidget {
-  const _InfoCard({
-    required this.title,
-    required this.body,
-    required this.cardColor,
-    required this.textColor,
-    required this.secondaryColor,
-    this.action,
-  });
-
   final String title;
-  final String body;
-  final Color cardColor;
-  final Color textColor;
-  final Color secondaryColor;
-  final Widget? action;
+  final List<Widget> children;
+
+  const _InfoCard({required this.title, required this.children});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: cardColor,
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: textColor,
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            body,
-            style: TextStyle(fontSize: 14, height: 1.7, color: secondaryColor),
-          ),
-          if (action != null) ...[
-            const SizedBox(height: 4),
-            action!,
+            const SizedBox(height: 10),
+            ...children,
           ],
-        ],
+        ),
       ),
     );
   }
