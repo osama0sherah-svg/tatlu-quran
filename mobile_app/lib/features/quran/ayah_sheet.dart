@@ -61,7 +61,9 @@ class _AyahSheet extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          isFavorite ? 'تمت إزالة الآية من المفضلة' : 'تمت إضافة الآية إلى المفضلة',
+          isFavorite
+              ? 'تمت إزالة الآية من المفضلة'
+              : 'تمت إضافة الآية إلى المفضلة',
         ),
       ),
     );
@@ -153,7 +155,8 @@ class _AyahSheet extends StatelessWidget {
               valueListenable: SavedStore.notes,
               builder: (context, allNotes, _) {
                 final mine = allNotes
-                    .where((n) => n.surah == ayah.surah && n.number == ayah.number)
+                    .where(
+                        (n) => n.surah == ayah.surah && n.number == ayah.number)
                     .toList();
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,

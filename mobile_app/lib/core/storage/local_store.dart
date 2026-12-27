@@ -12,7 +12,8 @@ class LocalStore {
   static SharedPreferences get _instance {
     final prefs = _prefs;
     if (prefs == null) {
-      throw StateError('LocalStore.init() must be called before using LocalStore');
+      throw StateError(
+          'LocalStore.init() must be called before using LocalStore');
     }
     return prefs;
   }

@@ -84,10 +84,8 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   Widget _buildPage(int pageNumber, bool isDark) {
-    final pageColor =
-        isDark ? AppColors.nightCard : const Color(0xFFFCF8EF);
-    final textColor =
-        isDark ? AppColors.nightText : const Color(0xFF191F1D);
+    final pageColor = isDark ? AppColors.nightCard : const Color(0xFFFCF8EF);
+    final textColor = isDark ? AppColors.nightText : const Color(0xFF191F1D);
     final secondaryColor =
         isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
     final lineColor =

@@ -91,7 +91,8 @@ class QuranRepository {
   static List<({int surah, int number, String text})> _parseText(
     String content,
   ) {
-    final source = content.startsWith('\uFEFF') ? content.substring(1) : content;
+    final source =
+        content.startsWith('\uFEFF') ? content.substring(1) : content;
     final rows = <({int surah, int number, String text})>[];
 
     for (final raw in source.split('\n')) {
@@ -178,7 +179,6 @@ class QuranRepository {
   }
 
   static bool _isAtOrBefore(_PageStart start, int surah, int aya) {
-    return start.surah < surah ||
-        (start.surah == surah && start.aya <= aya);
+    return start.surah < surah || (start.surah == surah && start.aya <= aya);
   }
 }

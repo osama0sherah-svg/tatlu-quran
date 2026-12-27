@@ -85,7 +85,6 @@ class AboutPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 20),
-
           _InfoCard(
             title: 'نص القرآن الكريم',
             children: [
@@ -112,7 +111,6 @@ class AboutPage extends StatelessWidget {
               ),
             ],
           ),
-
           _InfoCard(
             title: 'خط الواجهة',
             children: const [
@@ -121,7 +119,6 @@ class AboutPage extends StatelessWidget {
               ),
             ],
           ),
-
           _InfoCard(
             title: 'خط النص القرآني',
             children: const [
@@ -133,7 +130,6 @@ class AboutPage extends StatelessWidget {
               Text('المصدر: github.com/aliftype/amiri'),
             ],
           ),
-
           _InfoCard(
             title: 'الخصوصية والأمان',
             children: [
@@ -153,7 +149,6 @@ class AboutPage extends StatelessWidget {
               ),
             ],
           ),
-
           _InfoCard(
             title: 'فحص سلامة النص',
             children: [
@@ -170,7 +165,6 @@ class AboutPage extends StatelessWidget {
               ),
             ],
           ),
-
           _InfoCard(
             title: 'محتويات أخرى',
             children: const [

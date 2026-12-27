@@ -115,8 +115,7 @@ class _NoteEditPageState extends State<NoteEditPage> {
     super.initState();
     _titleController =
         TextEditingController(text: widget.existing?.title ?? '');
-    _bodyController =
-        TextEditingController(text: widget.existing?.body ?? '');
+    _bodyController = TextEditingController(text: widget.existing?.body ?? '');
   }
 
   @override

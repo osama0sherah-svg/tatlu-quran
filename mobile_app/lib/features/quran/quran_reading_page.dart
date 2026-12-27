@@ -365,9 +365,8 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
               IconButton(
                 tooltip: 'الصفحة السابقة',
                 icon: const Icon(Icons.chevron_right),
-                onPressed: _currentPage > 1
-                    ? () => _goToPage(_currentPage - 1)
-                    : null,
+                onPressed:
+                    _currentPage > 1 ? () => _goToPage(_currentPage - 1) : null,
               ),
               Expanded(
                 child: TextButton(
