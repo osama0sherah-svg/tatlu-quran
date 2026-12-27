@@ -2,11 +2,16 @@ name: Build TATLU APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: mobile_app
 
     steps:
       - name: Checkout repository
@@ -24,49 +29,21 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Create base Flutter Android project
-        run: |
-          flutter create --platforms=android --org com.tatlu --project-name tatlu_quran tatlu_build
+      - name: Install dependencies
+        run: flutter pub get
 
-      - name: Copy TATLU source code
-        run: |
-          cp -r mobile_app/lib/. tatlu_build/lib/
-          if [ -f mobile_app/pubspec.yaml ]; then cp mobile_app/pubspec.yaml tatlu_build/pubspec.yaml; fi
-          if [ -d mobile_app/assets ]; then cp -r mobile_app/assets tatlu_build/; fi
+      - name: Analyze
+        run: flutter analyze
 
-      - name: Install SVG converter
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y librsvg2-bin
-
-      - name: Generate launcher icons from SVG
-        run: |
-          SVG=mobile_app/assets/icon/tatlu_icon.svg
-          if [ ! -f "$SVG" ]; then
-            echo "Missing file: $SVG"
-            exit 1
-          fi
-
-          RES=tatlu_build/android/app/src/main/res
-          declare -A SIZES=( [mdpi]=48 [hdpi]=72 [xhdpi]=96 [xxhdpi]=144 [xxxhdpi]=192 )
-
-          for DENSITY in "${!SIZES[@]}"; do
-            SIZE=${SIZES[$DENSITY]}
-            mkdir -p "$RES/mipmap-$DENSITY"
-            rsvg-convert -w "$SIZE" -h "$SIZE" "$SVG" -o "$RES/mipmap-$DENSITY/ic_launcher.png"
-          done
-
-          ls -la "$RES"/mipmap-*/ic_launcher.png
+      - name: Test
+        run: flutter test
 
       - name: Build debug APK
-        working-directory: tatlu_build
-        run: |
-          flutter pub get
-          flutter build apk --debug
+        run: flutter build apk --debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: TATLU-debug-apk
-          path: tatlu_build/build/app/outputs/flutter-apk/app-debug.apk
+          path: mobile_app/build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
