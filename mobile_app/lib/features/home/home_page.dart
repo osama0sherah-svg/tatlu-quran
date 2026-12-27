@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../adhkar/adhkar_page.dart';
 import '../khatma/khatma_page.dart';
 import '../more/more_tab_page.dart';
 import '../quran/quran_reading_page.dart';
@@ -72,6 +73,9 @@ class _HomePageState extends State<HomePage> {
         return;
       case 'التسبيح':
         _push(const TasbihPage());
+        return;
+      case 'الأذكار':
+        _push(const AdhkarPage());
         return;
       default:
         _showComingSoon(title);
