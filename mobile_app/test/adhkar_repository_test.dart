@@ -15,4 +15,24 @@ void main() {
     expect(collection.morning.first.isQuran, isTrue);
     expect(collection.morning.first.quranRef, '112:1-4');
   });
+
+  test('adhkar count defaults to one and rejects invalid values', () {
+    const valid = AdhkarItem(
+      text: 'ذكر',
+      quranRef: null,
+      narrator: null,
+      source: '',
+      count: 3,
+    );
+    expect(valid.count, 3);
+
+    final loaded = AdhkarItem.fromJson(const {
+      'text': 'ذكر',
+      'quranRef': null,
+      'narrator': null,
+      'source': '',
+      'count': 0,
+    });
+    expect(loaded.count, 1);
+  });
 }

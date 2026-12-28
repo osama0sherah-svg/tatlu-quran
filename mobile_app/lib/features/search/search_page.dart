@@ -59,7 +59,12 @@ class _SearchPageState extends State<SearchPage> {
 
   void _runSearch() {
     final q = ArabicNormalizer.normalize(_query);
-    final words = q.isEmpty ? <String>[] : q.split(' ');
+    final words = q.isEmpty
+        ? <String>[]
+        : q
+            .split(' ')
+            .where((word) => word.isNotEmpty)
+            .toList(growable: false);
     final matches = <_Indexed>[];
 
     if (q.isNotEmpty) {
