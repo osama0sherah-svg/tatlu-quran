@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../core/theme/app_theme.dart';
 
@@ -6,6 +7,13 @@ class MushafPage extends StatefulWidget {
   const MushafPage({super.key});
 
   static const int totalPages = 604;
+  static const String imageBaseUrl =
+      'https://files.quran.app/hafs/madani_1421';
+
+  static String pageImageUrl(int pageNumber) {
+    final padded = pageNumber.clamp(1, totalPages).toString().padLeft(3, '0');
+    return '$imageBaseUrl/page$padded.png';
+  }
 
   @override
   State<MushafPage> createState() => _MushafPageState();
@@ -88,64 +96,60 @@ class _MushafPageState extends State<MushafPage> {
     final textColor = isDark ? AppColors.nightText : const Color(0xFF191F1D);
     final secondaryColor =
         isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
-    final lineColor =
-        isDark ? const Color(0xFF2A4A50) : const Color(0xFFD8D3C4);
-
+    final pageUrl = MushafPage.pageImageUrl(pageNumber);
     return Padding(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Container(
-        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: pageColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.gold, width: 1.5),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: AppColors.gold, width: 1),
         ),
-        child: Column(
-          children: [
-            Row(
-              children: [
-                Text(
-                  'صفحة $pageNumber',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: textColor,
-                  ),
-                ),
-                const Spacer(),
-                Text(
-                  '$pageNumber / ${MushafPage.totalPages}',
-                  style: TextStyle(fontSize: 12, color: secondaryColor),
-                ),
-              ],
-            ),
-            const Divider(color: AppColors.gold),
-            Expanded(
+        clipBehavior: Clip.antiAlias,
+        child: InteractiveViewer(
+          minScale: 1,
+          maxScale: 4,
+          child: CachedNetworkImage(
+            imageUrl: pageUrl,
+            fit: BoxFit.contain,
+            width: double.infinity,
+            height: double.infinity,
+            placeholder: (context, _) => Center(
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: List.generate(15, (i) {
-                  final isLastLine = i == 14;
-                  return FractionallySizedBox(
-                    widthFactor: isLastLine ? 0.5 : 1,
-                    child: Container(
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: lineColor,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ),
-                  );
-                }),
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 12),
+                  Text(
+                    'تحميل صفحة $pageNumber',
+                    style: TextStyle(color: textColor),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 8),
-            Text(
-              'هنا تظهر آيات الصفحة بالرسم العثماني بعد استيراد المصدر الموثوق',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 11, color: secondaryColor),
+            errorWidget: (context, _, __) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.cloud_off, color: secondaryColor),
+                    const SizedBox(height: 12),
+                    Text(
+                      'تعذر تحميل صفحة $pageNumber',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: textColor),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'تحقق من اتصال الإنترنت',
+                      style: TextStyle(color: secondaryColor),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ],
+          ),
         ),
       ),
     );

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../core/khatma/khatma_store.dart';
+import '../../core/notifications/khatma_notification_service.dart';
 import '../../core/storage/local_store.dart';
 
 class KhatmaPage extends StatefulWidget {
@@ -21,6 +23,8 @@ class _KhatmaPageState extends State<KhatmaPage> {
   late DateTime _startDate;
   late int _targetDays;
   late int _lastPage;
+  late List<KhatmaDay> _history;
+  TimeOfDay? _reminderTime;
 
   @override
   void initState() {
@@ -28,6 +32,12 @@ class _KhatmaPageState extends State<KhatmaPage> {
     _lastPage = _loadLastPage();
     _targetDays = _loadTargetDays();
     _startDate = _loadStartDate();
+    _history = KhatmaStore.history();
+    final hour = KhatmaStore.reminderHour();
+    final minute = KhatmaStore.reminderMinute();
+    if (hour != null && minute != null) {
+      _reminderTime = TimeOfDay(hour: hour, minute: minute);
+    }
   }
 
   @override
@@ -98,8 +108,15 @@ class _KhatmaPageState extends State<KhatmaPage> {
     } else {
       safe = page;
     }
+    final previous = _lastPage;
     setState(() => _lastPage = safe);
     _persist();
+    if (safe > previous) {
+      KhatmaStore.addDay(previous + 1, safe).then((_) {
+        if (!mounted) return;
+        setState(() => _history = KhatmaStore.history());
+      });
+    }
   }
 
   int? _parsePage(String input) {
@@ -134,6 +151,34 @@ class _KhatmaPageState extends State<KhatmaPage> {
     _persist();
   }
 
+  Future<void> _chooseReminder() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _reminderTime ?? const TimeOfDay(hour: 20, minute: 0),
+    );
+    if (picked == null || !mounted) return;
+    final granted = await KhatmaNotificationService.requestPermission();
+    if (!granted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى السماح بالإشعارات لتفعيل التذكير')),
+      );
+      return;
+    }
+    await KhatmaStore.setReminder(picked.hour, picked.minute);
+    await KhatmaNotificationService.scheduleDaily(
+      hour: picked.hour,
+      minute: picked.minute,
+    );
+    setState(() => _reminderTime = picked);
+  }
+
+  Future<void> _clearReminder() async {
+    await KhatmaStore.clearReminder();
+    await KhatmaNotificationService.cancel();
+    if (!mounted) return;
+    setState(() => _reminderTime = null);
+  }
+
   Future<void> _confirmRestart() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -162,6 +207,9 @@ class _KhatmaPageState extends State<KhatmaPage> {
         _startDate = DateTime.now();
       });
       _persist();
+      KhatmaStore.clearHistory().then((_) {
+        if (mounted) setState(() => _history = const []);
+      });
     }
   }
 
@@ -268,6 +316,64 @@ class _KhatmaPageState extends State<KhatmaPage> {
                     onPressed: _finished ? null : _markTodayDone,
                     child: const Text('أنهيت ورد اليوم'),
                   ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('تذكير الختمة', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  Text(
+                    _reminderTime == null
+                        ? 'لا يوجد تذكير يومي'
+                        : 'التذكير اليومي عند ${_reminderTime!.format(context)}',
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      FilledButton(
+                        onPressed: _chooseReminder,
+                        child: const Text('اختيار الوقت'),
+                      ),
+                      if (_reminderTime != null) ...[
+                        const SizedBox(width: 8),
+                        OutlinedButton(
+                          onPressed: _clearReminder,
+                          child: const Text('إيقاف'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('السجل اليومي', style: theme.textTheme.titleMedium),
+                  const SizedBox(height: 8),
+                  if (_history.isEmpty)
+                    const Text('سيظهر تقدمك اليومي عند تسجيل صفحات جديدة')
+                  else
+                    ..._history.take(7).map(
+                          (day) => Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 4),
+                            child: Text(
+                              '${day.date}: من صفحة ${day.fromPage} إلى ${day.toPage}',
+                            ),
+                          ),
+                        ),
                 ],
               ),
             ),
