@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'core/saved/saved_store.dart';
 import 'core/storage/local_store.dart';
 import 'core/theme/app_theme.dart';
+import 'core/audio/reciter_catalog.dart';
 import 'features/splash/splash_page.dart';
 
 Future<void> main() async {
@@ -10,6 +11,7 @@ Future<void> main() async {
   await LocalStore.init();
   await SavedStore.load();
   loadSavedThemeMode();
+  await ReciterCatalog.restoreSelected();
   runApp(const TatluApp());
 }
 

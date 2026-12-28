@@ -35,4 +35,19 @@ void main() {
     });
     expect(loaded.count, 1);
   });
+
+  test('bundled adhkar includes supported repetition counts', () async {
+    final collection = await AdhkarRepository.load();
+    final morningBismillah = collection.morning
+        .where((item) => item.text?.startsWith('بِسْمِ') == true);
+    expect(morningBismillah.single.count, 3);
+
+    final morningHundred =
+        collection.morning.where((item) => item.count == 100);
+    expect(morningHundred, hasLength(2));
+
+    final eveningHundred =
+        collection.evening.where((item) => item.count == 100);
+    expect(eveningHundred, hasLength(2));
+  });
 }
