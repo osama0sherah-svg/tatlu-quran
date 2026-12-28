@@ -1,9 +1,16 @@
 name: Build TATLU APK
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
   push:
     branches: [main]
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-apk:
