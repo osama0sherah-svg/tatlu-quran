@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:cached_network_image/cached_network_image.dart';
 
 import '../../core/theme/app_theme.dart';
 
@@ -7,12 +6,10 @@ class MushafPage extends StatefulWidget {
   const MushafPage({super.key});
 
   static const int totalPages = 604;
-  static const String imageBaseUrl =
-      'https://files.quran.app/hafs/madani_1421';
 
-  static String pageImageUrl(int pageNumber) {
+  static String pageAssetPath(int pageNumber) {
     final padded = pageNumber.clamp(1, totalPages).toString().padLeft(3, '0');
-    return '$imageBaseUrl/page$padded.png';
+    return 'assets/mushaf/$padded.png';
   }
 
   @override
@@ -96,7 +93,7 @@ class _MushafPageState extends State<MushafPage> {
     final textColor = isDark ? AppColors.nightText : const Color(0xFF191F1D);
     final secondaryColor =
         isDark ? AppColors.nightTextSecondary : AppColors.dayTextSecondary;
-    final pageUrl = MushafPage.pageImageUrl(pageNumber);
+    final pageAsset = MushafPage.pageAssetPath(pageNumber);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       child: Container(
@@ -108,32 +105,19 @@ class _MushafPageState extends State<MushafPage> {
         clipBehavior: Clip.antiAlias,
         child: InteractiveViewer(
           minScale: 1,
-          maxScale: 4,
-          child: CachedNetworkImage(
-            imageUrl: pageUrl,
+          maxScale: 2,
+          child: Image.asset(
+            pageAsset,
             fit: BoxFit.contain,
             width: double.infinity,
             height: double.infinity,
-            placeholder: (context, _) => Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(
-                    'تحميل صفحة $pageNumber',
-                    style: TextStyle(color: textColor),
-                  ),
-                ],
-              ),
-            ),
-            errorWidget: (context, _, __) => Center(
+            errorBuilder: (context, _, __) => Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.cloud_off, color: secondaryColor),
+                    Icon(Icons.broken_image_outlined, color: secondaryColor),
                     const SizedBox(height: 12),
                     Text(
                       'تعذر تحميل صفحة $pageNumber',
@@ -142,7 +126,7 @@ class _MushafPageState extends State<MushafPage> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'تحقق من اتصال الإنترنت',
+                      'ملف الصفحة غير موجود في هذا الإصدار',
                       style: TextStyle(color: secondaryColor),
                     ),
                   ],

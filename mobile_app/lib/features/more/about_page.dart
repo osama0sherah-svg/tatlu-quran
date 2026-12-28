@@ -175,18 +175,23 @@ class AboutPage extends StatelessWidget {
               ),
               SizedBox(height: 10),
               Text(
-                'صفحات المصحف: صور الصفحات تُحمَّل من مشروع القرآن الرسمي '
-                'المرتبط بـ files.quran.app.',
+                'صفحات المصحف: صور مصحف المدينة مضمّنة داخل التطبيق '
+                'للعمل دون إنترنت. المصدر: Quran.com Images، المولّد '
+                'المفتوح المصدر يستخدم خطوطًا من مجمع الملك فهد لطباعة '
+                'المصحف الشريف.',
               ),
               SizedBox(height: 6),
               Text(
-                'مشروع quran_android: GNU GPL 3.0. المشروع يطلب إبقاء '
-                'الاستخدام دون ربح والتأكد من تراخيص البيانات حسب مؤلفيها '
-                'قبل النسخ التجاري.',
+                'حقوق بيانات الصور تتبع أصحابها، وليست بالضرورة تحت رخصة '
+                'كود المشروع GPL-3. توثيق Quran Android يطلب استخدامًا '
+                'غير ربحي ويذكر أن تراخيص البيانات تختلف، وغالبها '
+                'CC BY-NC-ND. لا توزّع هذا التطبيق تجاريًا دون إذن صريح '
+                'من أصحاب حقوق الصفحات.',
               ),
               SizedBox(height: 6),
               Text(
-                'المرجع: github.com/quran/quran_android',
+                'أُدرجت ملفات الصور من Quran-PNG (نسخة PNG مولّدة '
+                'من المشروع الأصلي)، commit b189391.',
               ),
               SizedBox(height: 10),
               Text(
@@ -208,6 +213,16 @@ class AboutPage extends StatelessWidget {
               _LicenseLinkButton(
                 label: 'مصدر صور المصحف',
                 url: 'https://github.com/quran/quran.com-images',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'نسخة ملفات صفحات المصحف',
+                url: 'https://github.com/GovarJabbar/Quran-PNG',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'بيان المصدر وشروط الاستخدام',
+                url: 'https://github.com/quran/quran_android#using-quran-for-android-code-in-other-projects',
               ),
               SizedBox(height: 8),
               _LicenseLinkButton(

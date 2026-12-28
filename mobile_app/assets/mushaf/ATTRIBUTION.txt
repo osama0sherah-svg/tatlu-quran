@@ -1,0 +1,19 @@
+Mushaf page images
+
+Source files: GovarJabbar/Quran-PNG
+Source revision: b189391148dfb4d7b44e7de40fe2cf942e7c84ac
+Original page image generator: quran/quran.com-images
+Original page images use calligraphy fonts from the King Fahd Glorious Quran
+Printing Complex.
+
+The Quran for Android project README says to use its project non-commercially
+and notes that data assets are covered by their own authors' licenses, usually
+CC BY-NC-ND, which can vary. The original PNG files are bundled without
+modifying the image data so the Mushaf works offline. Do not redistribute
+commercially without verifying and obtaining permission from the page data
+rights holders.
+
+Sources:
+https://github.com/GovarJabbar/Quran-PNG
+https://github.com/quran/quran.com-images
+https://github.com/quran/quran_android
