@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 import '../../core/audio/reciter_catalog.dart';
 import '../reciters/reciters_page.dart';
@@ -43,8 +44,18 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
 
     _error = null;
     try {
-      await _player.setUrl(reciter.surahUrl(widget.surah));
-      _player.play();
+      await _player.setAudioSource(
+        AudioSource.uri(
+          Uri.parse(reciter.surahUrl(widget.surah)),
+          tag: MediaItem(
+            id: reciter.surahUrl(widget.surah),
+            album: 'تَتْلُو',
+            title: widget.surahName,
+            artist: reciter.name,
+          ),
+        ),
+      );
+      await _player.play();
     } catch (_) {
       if (!mounted) return;
       setState(() {
@@ -76,6 +87,54 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
       await _player.seek(Duration.zero);
     }
     _player.play();
+  }
+
+  Widget _buildProgress() {
+    return StreamBuilder<Duration?>(
+      stream: _player.durationStream,
+      builder: (context, durationSnapshot) {
+        final duration = durationSnapshot.data ?? Duration.zero;
+        return StreamBuilder<Duration>(
+          stream: _player.positionStream,
+          builder: (context, positionSnapshot) {
+            final position = positionSnapshot.data ?? Duration.zero;
+            final maxMilliseconds =
+                duration.inMilliseconds > 0 ? duration.inMilliseconds : 1;
+            final positionMilliseconds =
+                position.inMilliseconds.clamp(0, maxMilliseconds);
+            return Column(
+              children: [
+                Slider(
+                  min: 0,
+                  max: maxMilliseconds.toDouble(),
+                  value: positionMilliseconds.toDouble(),
+                  onChanged: duration == Duration.zero
+                      ? null
+                      : (value) => _player.seek(
+                            Duration(milliseconds: value.round()),
+                          ),
+                ),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(_formatDuration(position)),
+                    Text(_formatDuration(duration)),
+                  ],
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+
+  String _formatDuration(Duration duration) {
+    final minutes =
+        duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds =
+        duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
   }
 
   Widget _buildControls() {
@@ -135,6 +194,11 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
                 )
               else ...[
                 _buildControls(),
+                const SizedBox(height: 16),
+                SizedBox(
+                  width: 320,
+                  child: _buildProgress(),
+                ),
                 const SizedBox(height: 16),
                 TextButton(
                   onPressed: _pickReciter,

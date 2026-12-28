@@ -1,5 +1,24 @@
 {
-  "source": "",
-  "license": "",
-  "reciters": []
+  "source": "MP3 Quran",
+  "license": "يتطلب التحقق من ترخيص الاستخدام لدى كل مصدر قبل النشر التجاري.",
+  "reciters": [
+    {
+      "id": "alafasy",
+      "name": "مشاري بن راشد العفاسي",
+      "base": "https://server8.mp3quran.net/afs/",
+      "pattern": "{base}{surah}.mp3"
+    },
+    {
+      "id": "abdulbasit",
+      "name": "عبد الباسط عبد الصمد - مرتل",
+      "base": "https://server7.mp3quran.net/basit_murattal/",
+      "pattern": "{base}{surah}.mp3"
+    },
+    {
+      "id": "husary",
+      "name": "محمود خليل الحصري",
+      "base": "https://server13.mp3quran.net/husr/",
+      "pattern": "{base}{surah}.mp3"
+    }
+  ]
 }

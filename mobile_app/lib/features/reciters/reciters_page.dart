@@ -37,8 +37,8 @@ class RecitersPage extends StatelessWidget {
                 leading: const Icon(Icons.person_outline),
                 title: Text(reciter.name),
                 trailing: isSelected ? const Icon(Icons.check) : null,
-                onTap: () {
-                  ReciterCatalog.selected.value = reciter;
+                onTap: () async {
+                  await ReciterCatalog.select(reciter);
                   Navigator.pop(context, reciter);
                 },
               );

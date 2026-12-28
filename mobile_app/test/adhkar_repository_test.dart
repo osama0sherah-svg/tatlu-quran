@@ -15,4 +15,39 @@ void main() {
     expect(collection.morning.first.isQuran, isTrue);
     expect(collection.morning.first.quranRef, '112:1-4');
   });
+
+  test('adhkar count defaults to one and rejects invalid values', () {
+    const valid = AdhkarItem(
+      text: 'ذكر',
+      quranRef: null,
+      narrator: null,
+      source: '',
+      count: 3,
+    );
+    expect(valid.count, 3);
+
+    final loaded = AdhkarItem.fromJson(const {
+      'text': 'ذكر',
+      'quranRef': null,
+      'narrator': null,
+      'source': '',
+      'count': 0,
+    });
+    expect(loaded.count, 1);
+  });
+
+  test('bundled adhkar includes supported repetition counts', () async {
+    final collection = await AdhkarRepository.load();
+    final morningBismillah = collection.morning
+        .where((item) => item.text?.startsWith('بِسْمِ') == true);
+    expect(morningBismillah.single.count, 3);
+
+    final morningHundred =
+        collection.morning.where((item) => item.count == 100);
+    expect(morningHundred, hasLength(2));
+
+    final eveningHundred =
+        collection.evening.where((item) => item.count == 100);
+    expect(eveningHundred, hasLength(2));
+  });
 }
