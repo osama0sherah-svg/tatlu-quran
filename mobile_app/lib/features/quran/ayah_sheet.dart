@@ -4,8 +4,9 @@ import 'package:flutter/services.dart';
 import '../../core/quran/quran_repository.dart';
 import '../../core/saved/saved_store.dart';
 import '../../core/theme/quran_text_style.dart';
+import '../tafsir/tafsir_page.dart';
 
-/// يفتح نافذة سفلية لآية واحدة: المفضلة، الملاحظات، العلامة المرجعية، النسخ، والتفسير (قريبًا).
+/// يفتح نافذة سفلية لآية واحدة: المفضلة، الملاحظات، العلامة المرجعية، النسخ، والتفسير.
 /// [displayText] نص الآية كما يُعرض (مثلًا بعد إزالة البسملة من أول آية السورة).
 /// إن لم يُمرَّر، يُستخدم نص الآية الأصلي.
 Future<void> showAyahSheet(
@@ -190,12 +191,21 @@ class _AyahSheet extends StatelessWidget {
               title: const Text('نسخ الآية'),
               onTap: () => _copy(context),
             ),
-            const ListTile(
+            ListTile(
               contentPadding: EdgeInsets.zero,
-              enabled: false,
-              leading: Icon(Icons.menu_book_outlined),
-              title: Text('التفسير'),
-              subtitle: Text('قريبًا'),
+              leading: Icon(Icons.menu_book_outlined, color: primary),
+              title: const Text('التفسير'),
+              subtitle: const Text('فتح تفسير الآية على Quran.com'),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => TafsirPage(
+                      initialSurah: ayah.surah,
+                      initialAyah: ayah.number,
+                    ),
+                  ),
+                );
+              },
             ),
           ],
         ),

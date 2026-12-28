@@ -11,6 +11,9 @@ dependencies:
     sdk: flutter
   just_audio: ^0.9.0
   shared_preferences: ^2.2.3
+  flutter_local_notifications: ^19.4.2
+  timezone: ^0.10.1
+  url_launcher: ^6.3.2
 
 dev_dependencies:
   flutter_test:
@@ -20,6 +23,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/mushaf/
     - assets/quran/
     - assets/audio/
     - assets/adhkar/

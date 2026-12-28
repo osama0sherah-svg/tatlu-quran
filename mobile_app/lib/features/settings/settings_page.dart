@@ -48,7 +48,7 @@ class SettingsPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'يُطبَّق المظهر فورًا، ولا يُحفظ بعد إغلاق التطبيق حتى نربط التخزين الدائم.',
+            'يُطبَّق المظهر فورًا ويحفظ تلقائيًا لاستخدامه عند فتح التطبيق.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),

@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'core/saved/saved_store.dart';
 import 'core/storage/local_store.dart';
 import 'core/theme/app_theme.dart';
+import 'core/notifications/khatma_notification_service.dart';
 import 'features/splash/splash_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await LocalStore.init();
+  await KhatmaNotificationService.init();
   await SavedStore.load();
   loadSavedThemeMode();
   runApp(const TatluApp());

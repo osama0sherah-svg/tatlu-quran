@@ -169,8 +169,70 @@ class AboutPage extends StatelessWidget {
             title: 'محتويات أخرى',
             children: const [
               Text(
-                'تراخيص التفسير والأذكار والتلاوات لم تُضَف بعد، '
-                'وستُضاف بعد التحقق من مصادرها وشروطها.',
+                'الأذكار: نصوص الأذكار أعقبت بمراجعها من كتب السنة، '
+                'ولا يُعد ذلك إجازة نقل أو فحصًا شرعيًا مستقلًا للترتيب '
+                'والصياغة.',
+              ),
+              SizedBox(height: 10),
+              Text(
+                'صفحات المصحف: صور مصحف المدينة مضمّنة داخل التطبيق '
+                'للعمل دون إنترنت. المصدر: Quran.com Images، المولّد '
+                'المفتوح المصدر يستخدم خطوطًا من مجمع الملك فهد لطباعة '
+                'المصحف الشريف.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                'حقوق بيانات الصور تتبع أصحابها، وليست بالضرورة تحت رخصة '
+                'كود المشروع GPL-3. توثيق Quran Android يطلب استخدامًا '
+                'غير ربحي ويذكر أن تراخيص البيانات تختلف، وغالبها '
+                'CC BY-NC-ND. لا توزّع هذا التطبيق تجاريًا دون إذن صريح '
+                'من أصحاب حقوق الصفحات.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                'أُدرجت ملفات الصور من Quran-PNG (نسخة PNG مولّدة '
+                'من المشروع الأصلي)، commit b189391.',
+              ),
+              SizedBox(height: 10),
+              Text(
+                'التلاوات: البث يستخدم خوادم MP3Quran لأسماء مشاري العفاسي '
+                'وعبد الباسط عبد الصمد ومحمود خليل الحصري.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                'لم يُتحقق بعد من ترخيص تعاقدي صريح يسمح بإعادة توزيع '
+                'التسجيلات تجاريًا. سجل الملكية والترخيص لدى صاحب التسجيل '
+                'قبل نشر نسخة تجارية.',
+              ),
+              SizedBox(height: 10),
+              _LicenseLinkButton(
+                label: 'رخصة مشروع القرآن Android',
+                url: 'https://github.com/quran/quran_android/blob/master/LICENSE',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'مصدر صور المصحف',
+                url: 'https://github.com/quran/quran.com-images',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'نسخة ملفات صفحات المصحف',
+                url: 'https://github.com/GovarJabbar/Quran-PNG',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'بيان المصدر وشروط الاستخدام',
+                url: 'https://github.com/quran/quran_android#using-quran-for-android-code-in-other-projects',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'خوادم التلاوات',
+                url: 'https://mp3quran.net',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'التفسير والتدبر',
+                url: 'https://quran.com',
               ),
             ],
           ),
@@ -208,6 +270,30 @@ class _InfoCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LicenseLinkButton extends StatelessWidget {
+  final String label;
+  final String url;
+
+  const _LicenseLinkButton({
+    required this.label,
+    required this.url,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.copy),
+      label: Text(label),
+      onPressed: () {
+        Clipboard.setData(ClipboardData(text: url));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم نسخ الرابط')),
+        );
+      },
     );
   }
 }
