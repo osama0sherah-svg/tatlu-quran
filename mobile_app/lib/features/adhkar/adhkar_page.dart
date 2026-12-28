@@ -56,9 +56,12 @@ class _AdhkarPageState extends State<AdhkarPage> {
   int _count(int index) => _progress['$_sectionKey:$index'] ?? 0;
 
   Future<void> _markDone(int index) async {
-    if (_count(index) >= 1) return;
-    setState(() => _progress['$_sectionKey:$index'] = 1);
-    await AdhkarProgressStore.set(_sectionKey, index, 1);
+    final loaded = await _loading;
+    final item = _items(loaded.collection)[index];
+    final current = _count(index);
+    final next = current >= item.count ? item.count : current + 1;
+    setState(() => _progress['$_sectionKey:$index'] = next);
+    await AdhkarProgressStore.set(_sectionKey, index, next);
   }
 
   Future<void> _resetProgress() async {
@@ -123,8 +126,10 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
   Widget _buildPage(_LoadedAdhkar loaded) {
     final items = _items(loaded.collection);
-    final completed =
-        List.generate(items.length, _count).where((value) => value > 0).length;
+    final completed = List.generate(
+      items.length,
+      (index) => _count(index) >= items[index].count,
+    ).where((value) => value).length;
     final progress = items.isEmpty ? 0.0 : completed / items.length;
 
     return Scaffold(
@@ -189,7 +194,9 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Widget _buildItem(AdhkarItem item, QuranRepository quran, int index) {
-    final done = _count(index) > 0;
+    final progress = _count(index);
+    final done = progress >= item.count;
+    final remaining = item.count - progress;
     final text = item.resolveText(quran);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -226,10 +233,25 @@ class _AdhkarPageState extends State<AdhkarPage> {
                 ),
             ],
             const SizedBox(height: 12),
+            if (item.count > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Text(
+                  done
+                      ? 'اكتمل $item.count مرات'
+                      : 'بقي $remaining من ${item.count} مرات',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+              ),
             FilledButton.icon(
               onPressed: done ? null : () => _markDone(index),
               icon: Icon(done ? Icons.check : Icons.done_all),
-              label: Text(done ? 'تم الذكر' : 'تم الذكر'),
+              label: Text(
+                done
+                    ? 'تم الذكر'
+                    : (item.count > 1 ? 'الذكر التالي' : 'تم الذكر'),
+              ),
             ),
           ],
         ),
