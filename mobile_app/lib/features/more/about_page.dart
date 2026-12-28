@@ -169,8 +169,50 @@ class AboutPage extends StatelessWidget {
             title: 'محتويات أخرى',
             children: const [
               Text(
-                'تراخيص التفسير والأذكار والتلاوات لم تُضَف بعد، '
-                'وستُضاف بعد التحقق من مصادرها وشروطها.',
+                'الأذكار: نصوص الأذكار أعقبت بمراجعها من كتب السنة، '
+                'ولا يُعد ذلك إجازة نقل أو فحصًا شرعيًا مستقلًا للترتيب '
+                'والصياغة.',
+              ),
+              SizedBox(height: 10),
+              Text(
+                'صفحات المصحف: صور الصفحات تُحمَّل من مشروع القرآن الرسمي '
+                'المرتبط بـ files.quran.app.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                'مشروع quran_android: GNU GPL 3.0. المشروع يطلب إبقاء '
+                'الاستخدام دون ربح والتأكد من تراخيص البيانات حسب مؤلفيها '
+                'قبل النسخ التجاري.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                'المرجع: github.com/quran/quran_android',
+              ),
+              SizedBox(height: 10),
+              Text(
+                'التلاوات: البث يستخدم خوادم MP3Quran لأسماء مشاري العفاسي '
+                'وعبد الباسط عبد الصمد ومحمود خليل الحصري.',
+              ),
+              SizedBox(height: 6),
+              Text(
+                'لم يُتحقق بعد من ترخيص تعاقدي صريح يسمح بإعادة توزيع '
+                'التسجيلات تجاريًا. سجل الملكية والترخيص لدى صاحب التسجيل '
+                'قبل نشر نسخة تجارية.',
+              ),
+              SizedBox(height: 10),
+              _LicenseLinkButton(
+                label: 'رخصة مشروع القرآن Android',
+                url: 'https://github.com/quran/quran_android/blob/master/LICENSE',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'مصدر صور المصحف',
+                url: 'https://github.com/quran/quran.com-images',
+              ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'خوادم التلاوات',
+                url: 'https://mp3quran.net',
               ),
             ],
           ),
@@ -208,6 +250,30 @@ class _InfoCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _LicenseLinkButton extends StatelessWidget {
+  final String label;
+  final String url;
+
+  const _LicenseLinkButton({
+    required this.label,
+    required this.url,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      icon: const Icon(Icons.copy),
+      label: Text(label),
+      onPressed: () {
+        Clipboard.setData(ClipboardData(text: url));
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('تم نسخ الرابط')),
+        );
+      },
     );
   }
 }
