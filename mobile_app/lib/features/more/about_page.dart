@@ -229,6 +229,11 @@ class AboutPage extends StatelessWidget {
                 label: 'خوادم التلاوات',
                 url: 'https://mp3quran.net',
               ),
+              SizedBox(height: 8),
+              _LicenseLinkButton(
+                label: 'التفسير والتدبر',
+                url: 'https://quran.com',
+              ),
             ],
           ),
         ],
