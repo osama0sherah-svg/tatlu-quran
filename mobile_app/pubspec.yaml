@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   just_audio: ^0.9.0
+  http: ^1.2.2
   shared_preferences: ^2.2.3
 
 dev_dependencies:
