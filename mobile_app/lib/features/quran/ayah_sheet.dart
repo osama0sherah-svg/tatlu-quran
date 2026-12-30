@@ -435,15 +435,31 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
   String? _error;
   int? _startMs;
   int? _endMs;
+  bool _repeatEnabled = false;
+  bool _handlingEnd = false;
 
   @override
   void initState() {
     super.initState();
     _positionSubscription = _player.positionStream.listen((position) {
       final end = _endMs;
-      if (end != null && position.inMilliseconds >= end && _player.playing) {
-        _player.pause();
-        if (mounted) setState(() => _playing = false);
+      if (end != null &&
+          position.inMilliseconds >= end &&
+          _player.playing &&
+          !_handlingEnd) {
+        if (_repeatEnabled && _startMs != null) {
+          _handlingEnd = true;
+          unawaited(
+            _player
+                .pause()
+                .then((_) => _player.seek(Duration(milliseconds: _startMs!)))
+                .then((_) => _player.play())
+                .whenComplete(() => _handlingEnd = false),
+          );
+        } else {
+          _player.pause();
+          if (mounted) setState(() => _playing = false);
+        }
       }
     });
   }
@@ -577,6 +593,21 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
                 )
               : null,
           onTap: _loading ? null : _togglePlayback,
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _startMs == null
+                ? null
+                : () => setState(() => _repeatEnabled = !_repeatEnabled),
+            icon: Icon(
+              _repeatEnabled ? Icons.repeat_one_on : Icons.repeat_one,
+              color: _repeatEnabled
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+            ),
+            label: Text(_repeatEnabled ? 'إيقاف تكرار الآية' : 'تكرار الآية'),
+          ),
         ),
         if (_error != null)
           Padding(
