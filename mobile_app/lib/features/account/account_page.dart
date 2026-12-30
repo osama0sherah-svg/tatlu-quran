@@ -143,7 +143,7 @@ class _AccountPageState extends State<AccountPage> {
         ),
         const SizedBox(height: 10),
         const Text(
-          'تم تجهيز أساس قاعدة البيانات واللوحة الإدارية. لتفعيل الحسابات يجب إنشاء مشروع سحابي، وتطبيق ملف قاعدة البيانات، ثم تمرير SUPABASE_URL وSUPABASE_ANON_KEY عند بناء التطبيق.',
+          'تم تجهيز أساس قاعدة البيانات واللوحة الإدارية. لتفعيل الحسابات يجب إنشاء مشروع سحابي، وتطبيق ملف قاعدة البيانات، ثم تمرير SUPABASE_URL وSUPABASE_PUBLISHABLE_KEY عند بناء التطبيق.',
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 12),
