@@ -41,9 +41,10 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     final reciter = _reciter;
     if (reciter == null) return;
 
-    _error = null;
+    setState(() => _error = null);
     try {
       await _player.setUrl(reciter.surahUrl(widget.surah));
+      if (!mounted) return;
       _player.play();
     } catch (_) {
       if (!mounted) return;
@@ -58,7 +59,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
       context,
       MaterialPageRoute(builder: (_) => RecitersPage(surah: widget.surah)),
     );
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
 
     setState(() {
       _reciter = picked;
@@ -78,30 +79,85 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     _player.play();
   }
 
+  String _formatDuration(Duration? duration) {
+    if (duration == null) return '--:--';
+    final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
+    final hours = duration.inHours;
+    return hours > 0
+        ? '$hours:$minutes:$seconds'
+        : '$minutes:$seconds';
+  }
+
   Widget _buildControls() {
-    return StreamBuilder<PlayerState>(
-      stream: _player.playerStateStream,
-      builder: (context, snapshot) {
-        final state = snapshot.data;
-        final processing = state?.processingState;
+    return Column(
+      children: [
+        StreamBuilder<Duration?>(
+          stream: _player.durationStream,
+          builder: (context, durationSnapshot) {
+            final duration = durationSnapshot.data;
+            final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
+            return StreamBuilder<Duration>(
+              stream: _player.positionStream,
+              builder: (context, positionSnapshot) {
+                final positionMs = (positionSnapshot.data?.inMilliseconds ?? 0)
+                    .toDouble();
+                final sliderMax = maxMs > 0 ? maxMs : 1.0;
+                final sliderValue = positionMs.clamp(0.0, sliderMax);
+                return Column(
+                  children: [
+                    Slider(
+                      min: 0,
+                      max: sliderMax,
+                      value: sliderValue,
+                      onChanged: maxMs <= 0
+                          ? null
+                          : (value) => _player.seek(
+                                Duration(milliseconds: value.round()),
+                              ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(_formatDuration(positionSnapshot.data)),
+                          Text(_formatDuration(duration)),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+        const SizedBox(height: 12),
+        StreamBuilder<PlayerState>(
+          stream: _player.playerStateStream,
+          builder: (context, snapshot) {
+            final state = snapshot.data;
+            final processing = state?.processingState;
 
-        if (processing == ProcessingState.loading ||
-            processing == ProcessingState.buffering) {
-          return const SizedBox(
-            width: 56,
-            height: 56,
-            child: CircularProgressIndicator(),
-          );
-        }
+            if (processing == ProcessingState.loading ||
+                processing == ProcessingState.buffering) {
+              return const SizedBox(
+                width: 56,
+                height: 56,
+                child: CircularProgressIndicator(),
+              );
+            }
 
-        final playing = state?.playing ?? false;
-        return IconButton.filled(
-          iconSize: 48,
-          tooltip: playing ? 'إيقاف مؤقت' : 'تشغيل',
-          icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-          onPressed: state == null ? null : () => _togglePlay(state),
-        );
-      },
+            final playing = state?.playing ?? false;
+            return IconButton.filled(
+              iconSize: 48,
+              tooltip: playing ? 'إيقاف مؤقت' : 'تشغيل',
+              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
+              onPressed: state == null ? null : () => _togglePlay(state),
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -112,7 +168,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     return Scaffold(
       appBar: AppBar(title: Text(widget.surahName)),
       body: Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -141,6 +197,18 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
                   child: const Text('تغيير القارئ'),
                 ),
               ],
+              const SizedBox(height: 24),
+              const Text(
+                'مصدر بيانات القراء والتلاوات: MP3Quran.net',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'يتطلب تشغيل التلاوة اتصالًا بالإنترنت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12),
+              ),
             ],
           ),
         ),
