@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 import '../../core/audio/reciter_catalog.dart';
 import '../reciters/reciters_page.dart';
@@ -49,7 +50,17 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
 
     setState(() => _error = null);
     try {
-      await _player.setUrl(reciter.surahUrl(widget.surah));
+      await _player.setAudioSource(
+        AudioSource.uri(
+          Uri.parse(reciter.surahUrl(widget.surah)),
+          tag: MediaItem(
+            id: '${reciter.id}-${widget.surah}',
+            album: 'تَتْلُو | القرآن الكريم',
+            title: widget.surahName,
+            artist: reciter.name,
+          ),
+        ),
+      );
       if (!mounted) return;
       _player.play();
     } catch (_) {
