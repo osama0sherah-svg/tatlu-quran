@@ -27,14 +27,20 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   @override
   void initState() {
     super.initState();
-    _reciter = ReciterCatalog.selected.value;
-    if (_reciter != null) _start();
+    _initialize();
   }
 
   @override
   void dispose() {
     _player.dispose();
     super.dispose();
+  }
+
+  Future<void> _initialize() async {
+    await ReciterCatalog.restoreSelected();
+    if (!mounted) return;
+    setState(() => _reciter = ReciterCatalog.selected.value);
+    if (_reciter != null) await _start();
   }
 
   Future<void> _start() async {
@@ -61,6 +67,8 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     );
     if (picked == null || !mounted) return;
 
+    await ReciterCatalog.setSelected(picked);
+    if (!mounted) return;
     setState(() {
       _reciter = picked;
       _error = null;
