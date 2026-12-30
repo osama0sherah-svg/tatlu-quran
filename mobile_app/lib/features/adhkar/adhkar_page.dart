@@ -11,7 +11,7 @@ class AdhkarPage extends StatefulWidget {
   State<AdhkarPage> createState() => _AdhkarPageState();
 }
 
-enum _AdhkarSection { morning, evening }
+enum _AdhkarSection { morning, evening, afterPrayer, sleep, waking }
 
 class _AdhkarPageState extends State<AdhkarPage> {
   final QuranRepository _quran = QuranRepository();
@@ -36,22 +36,45 @@ class _AdhkarPageState extends State<AdhkarPage> {
     for (var i = 0; i < collection.morning.length; i++) {
       _progress['morning:$i'] = AdhkarProgressStore.get('morning', i);
     }
-    for (var i = 0; i < collection.evening.length; i++) {
-      _progress['evening:$i'] = AdhkarProgressStore.get('evening', i);
+    for (final section in _AdhkarSection.values) {
+      final items = _itemsForSection(collection, section);
+      for (var i = 0; i < items.length; i++) {
+        _progress['${section.name}:$i'] = AdhkarProgressStore.get(section.name, i);
+      }
+    }
+  }
+
+  List<AdhkarItem> _itemsForSection(AdhkarCollection collection, _AdhkarSection section) {
+    switch (section) {
+      case _AdhkarSection.morning: return collection.morning;
+      case _AdhkarSection.evening: return collection.evening;
+      case _AdhkarSection.afterPrayer: return collection.afterPrayer;
+      case _AdhkarSection.sleep: return collection.sleep;
+      case _AdhkarSection.waking: return collection.waking;
     }
   }
 
   List<AdhkarItem> _items(AdhkarCollection collection) {
-    return _section == _AdhkarSection.morning
-        ? collection.morning
-        : collection.evening;
+    switch (_section) {
+      case _AdhkarSection.morning: return collection.morning;
+      case _AdhkarSection.evening: return collection.evening;
+      case _AdhkarSection.afterPrayer: return collection.afterPrayer;
+      case _AdhkarSection.sleep: return collection.sleep;
+      case _AdhkarSection.waking: return collection.waking;
+    }
   }
 
-  String get _sectionKey =>
-      _section == _AdhkarSection.morning ? 'morning' : 'evening';
+  String get _sectionKey => _section.name;
 
-  String get _sectionTitle =>
-      _section == _AdhkarSection.morning ? 'أذكار الصباح' : 'أذكار المساء';
+  String get _sectionTitle {
+    switch (_section) {
+      case _AdhkarSection.morning: return 'أذكار الصباح';
+      case _AdhkarSection.evening: return 'أذكار المساء';
+      case _AdhkarSection.afterPrayer: return 'أذكار بعد الصلاة';
+      case _AdhkarSection.sleep: return 'أذكار النوم';
+      case _AdhkarSection.waking: return 'أذكار الاستيقاظ';
+    }
+  }
 
   int _count(int index) => _progress['$_sectionKey:$index'] ?? 0;
 
@@ -142,23 +165,16 @@ class _AdhkarPageState extends State<AdhkarPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          SegmentedButton<_AdhkarSection>(
-            segments: const [
-              ButtonSegment(
-                value: _AdhkarSection.morning,
-                label: Text('الصباح'),
-                icon: Icon(Icons.wb_sunny_outlined),
-              ),
-              ButtonSegment(
-                value: _AdhkarSection.evening,
-                label: Text('المساء'),
-                icon: Icon(Icons.nightlight_outlined),
-              ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _sectionChip(_AdhkarSection.morning, 'الصباح', Icons.wb_sunny_outlined),
+              _sectionChip(_AdhkarSection.evening, 'المساء', Icons.nightlight_outlined),
+              _sectionChip(_AdhkarSection.afterPrayer, 'بعد الصلاة', Icons.mosque_outlined),
+              _sectionChip(_AdhkarSection.sleep, 'النوم', Icons.bedtime_outlined),
+              _sectionChip(_AdhkarSection.waking, 'الاستيقاظ', Icons.wb_twilight_outlined),
             ],
-            selected: {_section},
-            onSelectionChanged: (selection) {
-              setState(() => _section = selection.first);
-            },
           ),
           const SizedBox(height: 16),
           Card(
@@ -186,6 +202,15 @@ class _AdhkarPageState extends State<AdhkarPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _sectionChip(_AdhkarSection section, String label, IconData icon) {
+    return ChoiceChip(
+      avatar: Icon(icon, size: 18),
+      label: Text(label),
+      selected: _section == section,
+      onSelected: (_) => setState(() => _section = section),
     );
   }
 
