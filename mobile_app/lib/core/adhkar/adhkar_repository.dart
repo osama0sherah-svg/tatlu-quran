@@ -11,6 +11,7 @@ class AdhkarItem {
     required this.narrator,
     required this.source,
     this.repeatCount = 1,
+    this.isOpenCounter = false,
   });
 
   final String? text;
@@ -18,6 +19,7 @@ class AdhkarItem {
   final String? narrator;
   final String source;
   final int repeatCount;
+  final bool isOpenCounter;
 
   bool get isQuran => quranRef != null && quranRef!.isNotEmpty;
 
@@ -28,6 +30,7 @@ class AdhkarItem {
       narrator: json['narrator'] as String?,
       source: json['source'] as String? ?? '',
       repeatCount: (json['repeatCount'] as num?)?.toInt().clamp(1, 999).toInt() ?? 1,
+      isOpenCounter: json['isOpenCounter'] as bool? ?? false,
     );
   }
 
@@ -69,6 +72,7 @@ class AdhkarCollection {
     this.food = const [],
     this.wudu = const [],
     this.quranDuas = const [],
+    this.tasbih = const [],
   });
 
   final String name;
@@ -84,6 +88,7 @@ class AdhkarCollection {
   final List<AdhkarItem> food;
   final List<AdhkarItem> wudu;
   final List<AdhkarItem> quranDuas;
+  final List<AdhkarItem> tasbih;
 
   factory AdhkarCollection.fromJson(Map<String, dynamic> json) {
     List<AdhkarItem> parse(String key) {
@@ -109,6 +114,7 @@ class AdhkarCollection {
       food: parse('food'),
       wudu: parse('wudu'),
       quranDuas: parse('quranDuas'),
+      tasbih: parse('tasbih'),
     );
   }
 }
