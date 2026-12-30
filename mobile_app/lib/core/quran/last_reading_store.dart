@@ -5,11 +5,19 @@ class LastReadingStore {
   LastReadingStore._();
 
   static const String _key = 'tatlu_last_reading_page_v1';
+  static const String _fontSizeKey = 'tatlu_quran_font_size_v1';
   static const int totalPages = 604;
 
   static int get page {
     final saved = LocalStore.getInt(_key) ?? 1;
     return saved.clamp(1, totalPages).toInt();
+  }
+
+  static double get fontSize =>
+      (LocalStore.getInt(_fontSizeKey) ?? 22).clamp(16, 34).toDouble();
+
+  static Future<void> saveFontSize(double value) async {
+    await LocalStore.setInt(_fontSizeKey, value.round().clamp(16, 34));
   }
 
   static Future<void> savePage(int value) async {
