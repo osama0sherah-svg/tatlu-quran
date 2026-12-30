@@ -74,7 +74,7 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   void _goToPage(int page) {
-    final safePage = page.clamp(1, MushafPage.totalPages);
+    final safePage = page.clamp(1, MushafPage.totalPages).toInt();
     _controller.jumpToPage(safePage - 1);
     setState(() => _currentPage = safePage);
     unawaited(LastReadingStore.savePage(safePage));
@@ -222,12 +222,12 @@ class _MushafPageState extends State<MushafPage> {
             actions: [
               IconButton(
                 tooltip: 'تصغير الخط',
-                onPressed: () => setState(() => _fontSize = (_fontSize - 1).clamp(16, 32)),
+                onPressed: () => setState(() => _fontSize = (_fontSize - 1).clamp(16, 32).toDouble()),
                 icon: const Icon(Icons.text_decrease),
               ),
               IconButton(
                 tooltip: 'تكبير الخط',
-                onPressed: () => setState(() => _fontSize = (_fontSize + 1).clamp(16, 32)),
+                onPressed: () => setState(() => _fontSize = (_fontSize + 1).clamp(16, 32).toDouble()),
                 icon: const Icon(Icons.text_increase),
               ),
               IconButton(
