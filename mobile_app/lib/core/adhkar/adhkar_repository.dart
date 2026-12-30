@@ -62,6 +62,12 @@ class AdhkarCollection {
     this.afterPrayer = const [],
     this.sleep = const [],
     this.waking = const [],
+    this.homeEntry = const [],
+    this.homeExit = const [],
+    this.mosqueEntry = const [],
+    this.mosqueExit = const [],
+    this.food = const [],
+    this.wudu = const [],
   });
 
   final String name;
@@ -70,6 +76,12 @@ class AdhkarCollection {
   final List<AdhkarItem> afterPrayer;
   final List<AdhkarItem> sleep;
   final List<AdhkarItem> waking;
+  final List<AdhkarItem> homeEntry;
+  final List<AdhkarItem> homeExit;
+  final List<AdhkarItem> mosqueEntry;
+  final List<AdhkarItem> mosqueExit;
+  final List<AdhkarItem> food;
+  final List<AdhkarItem> wudu;
 
   factory AdhkarCollection.fromJson(Map<String, dynamic> json) {
     List<AdhkarItem> parse(String key) {
@@ -88,6 +100,12 @@ class AdhkarCollection {
       afterPrayer: parse('afterPrayer'),
       sleep: parse('sleep'),
       waking: parse('waking'),
+      homeEntry: parse('homeEntry'),
+      homeExit: parse('homeExit'),
+      mosqueEntry: parse('mosqueEntry'),
+      mosqueExit: parse('mosqueExit'),
+      food: parse('food'),
+      wudu: parse('wudu'),
     );
   }
 }
