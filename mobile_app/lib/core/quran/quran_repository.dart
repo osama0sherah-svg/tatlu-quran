@@ -70,9 +70,13 @@ class QuranRepository {
         bySurah.putIfAbsent(ayah.surah, () => []).add(ayah);
       }
 
-      if (byPage.length != pageCount) {
+      // لا يكفي أن يكون عدد مفاتيح الصفحات 604؛ يجب أن تكون
+      // جميع الصفحات من 1 إلى 604 موجودة بلا فجوات.
+      final expectedPages = List<int>.generate(pageCount, (i) => i + 1);
+      if (byPage.length != pageCount ||
+          expectedPages.any((page) => !byPage.containsKey(page))) {
         throw StateError(
-          'عدد الصفحات الموزعة ${byPage.length} والمتوقع $pageCount',
+          'توزيع الصفحات غير مكتمل: وُجدت ${byPage.length} صفحة من أصل $pageCount',
         );
       }
 
@@ -111,11 +115,30 @@ class QuranRepository {
         throw FormatException('رقم غير صالح في ملف القرآن: $line');
       }
 
-      rows.add((
-        surah: surah,
-        number: number,
-        text: line.substring(second + 1),
-      ));
+      final text = line.substring(second + 1);
+      if (surah < 1 || surah > 114 || number < 1 || text.trim().isEmpty) {
+        throw FormatException('بيانات آية غير صالحة في السطر: $line');
+      }
+
+      // يمنع فقدان آية أو تكرارها أو تبديل ترتيب السور والآيات.
+      if (rows.isEmpty) {
+        if (surah != 1 || number != 1) {
+          throw const FormatException('يجب أن يبدأ النص بالسورة 1 والآية 1');
+        }
+      } else {
+        final previous = rows.last;
+        final isNextAyah =
+            surah == previous.surah && number == previous.number + 1;
+        final isNextSurah =
+            surah == previous.surah + 1 && number == 1;
+        if (!isNextAyah && !isNextSurah) {
+          throw FormatException(
+            'انقطاع أو تكرار في تسلسل الآيات عند $surah:$number',
+          );
+        }
+      }
+
+      rows.add((surah: surah, number: number, text: text));
     }
 
     if (rows.length != ayahCount) {
@@ -144,6 +167,19 @@ class QuranRepository {
     }
 
     starts.sort((a, b) => a.page.compareTo(b.page));
+    for (var i = 0; i < starts.length; i++) {
+      final start = starts[i];
+      if (start.page != i + 1) {
+        throw StateError('ترقيم الصفحات غير متصل عند الصفحة ${i + 1}');
+      }
+      if (start.surah < 1 || start.surah > 114 || start.aya < 1) {
+        throw StateError('موضع بداية غير صالح للصفحة ${start.page}');
+      }
+      if (i > 0 && !_isAtOrBefore(starts[i - 1], start.surah, start.aya)) {
+        throw StateError('ترتيب بدايات الصفحات غير صحيح عند الصفحة ${start.page}');
+      }
+    }
+
     final first = starts.first;
     if (first.page != 1 || first.surah != 1 || first.aya != 1) {
       throw StateError('الصفحة الأولى يجب أن تبدأ بالفاتحة 1:1');
@@ -157,8 +193,17 @@ class QuranRepository {
     List<_PageStart> starts,
   ) {
     final result = <Ayah>[];
-    var p = 0;
+    final availablePositions =
+        rows.map((row) => '${row.surah}:${row.number}').toSet();
+    for (final start in starts) {
+      if (!availablePositions.contains('${start.surah}:${start.aya}')) {
+        throw StateError(
+          'بداية الصفحة ${start.page} تشير إلى آية غير موجودة: ${start.surah}:${start.aya}',
+        );
+      }
+    }
 
+    var p = 0;
     for (final row in rows) {
       while (p + 1 < starts.length &&
           _isAtOrBefore(starts[p + 1], row.surah, row.number)) {
