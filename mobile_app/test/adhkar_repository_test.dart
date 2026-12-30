@@ -29,6 +29,9 @@ void main() {
     expect(collection.mosqueExit.length, 1);
     expect(collection.food.length, 3);
     expect(collection.wudu.length, 1);
+    expect(collection.quranDuas.length, 5);
+    expect(collection.quranDuas.first.isQuran, isTrue);
+    expect(collection.quranDuas.first.quranRef, '2:201');
     expect(collection.mosqueEntry.single.source, contains('713'));
     expect(collection.afterPrayer[2].repeatCount, 33);
     expect(collection.morning.first.isQuran, isTrue);
