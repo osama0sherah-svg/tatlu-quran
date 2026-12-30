@@ -79,8 +79,9 @@ class _RecitersPageState extends State<RecitersPage> {
                     ? null
                     : Text(reciter.rewayah),
                 trailing: isSelected ? const Icon(Icons.check) : null,
-                onTap: () {
-                  ReciterCatalog.selected.value = reciter;
+                onTap: () async {
+                  await ReciterCatalog.setSelected(reciter);
+                  if (!context.mounted) return;
                   Navigator.pop(context, reciter);
                 },
               );
