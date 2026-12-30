@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b3b40">
+  <title>إدارة تَتْلُو</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="loginView" class="login-shell">
+    <section class="login-card">
+      <div class="brand-mark">تَتْلُو</div>
+      <p class="eyebrow">لوحة الإدارة</p>
+      <h1>إدارة تطبيق تَتْلُو</h1>
+      <p class="muted">سجّل الدخول بحساب إداري معتمد.</p>
+      <form id="loginForm">
+        <label>البريد الإلكتروني<input id="email" type="email" autocomplete="username" required></label>
+        <label>كلمة المرور<input id="password" type="password" autocomplete="current-password" required></label>
+        <button type="submit">تسجيل الدخول</button>
+      </form>
+      <p id="loginMessage" class="message" role="status"></p>
+    </section>
+  </main>
+
+  <div id="dashboardView" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark small">تَتْلُو</span><span>لوحة الإدارة</span></div>
+      <nav>
+        <button class="nav-item active" data-view="stats">نظرة عامة</button>
+        <button class="nav-item" data-view="users">المستخدمون</button>
+        <button class="nav-item" data-view="reciters">القراء والتلاوات</button>
+        <button class="nav-item" data-view="announcements">الإشعارات والإعلانات</button>
+        <button class="nav-item" data-view="settings">إعدادات التطبيق</button>
+      </nav>
+      <button id="logoutButton" class="secondary-button logout">تسجيل الخروج</button>
+    </aside>
+
+    <main class="content">
+      <header class="topbar">
+        <div><p class="eyebrow">TATLU ADMIN</p><h1 id="viewTitle">نظرة عامة</h1></div>
+        <span id="adminEmail" class="muted"></span>
+      </header>
+
+      <section id="view-stats" class="view active">
+        <div class="stat-grid">
+          <article class="stat-card"><span>المستخدمون</span><strong id="statUsers">—</strong></article>
+          <article class="stat-card"><span>الملاحظات</span><strong id="statNotes">—</strong></article>
+          <article class="stat-card"><span>المفضلة</span><strong id="statFavorites">—</strong></article>
+          <article class="stat-card"><span>العلامات المرجعية</span><strong id="statBookmarks">—</strong></article>
+        </div>
+        <article class="panel">
+          <h2>حالة المنظومة</h2>
+          <p class="muted">المصحف والتفسير المضمّنان في التطبيق ملفات إصدار ثابتة. تُدار هنا بيانات الحسابات والقراء والإشعارات وإعدادات الخدمة، ولا يُسمح بتحرير نص القرآن من لوحة الإدارة.</p>
+        </article>
+      </section>
+
+      <section id="view-users" class="view" hidden>
+        <article class="panel">
+          <div class="panel-heading"><h2>حسابات المستخدمين</h2><button id="refreshUsers" class="secondary-button">تحديث</button></div>
+          <div class="table-wrap"><table><thead><tr><th>الاسم</th><th>معرّف الحساب</th><th>تاريخ الإنشاء</th></tr></thead><tbody id="usersTable"></tbody></table></div>
+          <p class="muted small">تعرض اللوحة الملفات الشخصية المسجلة. صلاحيات الحسابات الإدارية تُدار من بيانات الخادم الموثوقة، وليس من هذه الصفحة.</p>
+        </article>
+      </section>
+
+      <section id="view-reciters" class="view" hidden>
+        <article class="panel">
+          <h2>إضافة أو تحديث قارئ</h2>
+          <form id="reciterForm" class="form-grid">
+            <label>المعرّف الفريد<input id="reciterId" required placeholder="reciter-id-riwayah"></label>
+            <label>اسم القارئ<input id="reciterName" required></label>
+            <label>الرواية<input id="reciterRewayah"></label>
+            <label>رابط مجلد الصوت<input id="reciterServer" type="url" required placeholder="https://server.example/"></label>
+            <label>نمط اسم الملف<input id="reciterPattern" value="{base}{surah}.mp3"></label>
+            <label>أرقام السور المتاحة<input id="reciterSurahs" placeholder="1,2,3 ... واتركه فارغًا للكل"></label>
+            <label class="check-label"><input id="reciterEnabled" type="checkbox" checked> مفعّل</label>
+            <button type="submit">حفظ القارئ</button>
+          </form>
+        </article>
+        <article class="panel">
+          <div class="panel-heading"><h2>قائمة القراء</h2><button id="refreshReciters" class="secondary-button">تحديث</button></div>
+          <div class="table-wrap"><table><thead><tr><th>القارئ</th><th>الرواية</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody id="recitersTable"></tbody></table></div>
+        </article>
+      </section>
+
+      <section id="view-announcements" class="view" hidden>
+        <article class="panel">
+          <h2>إرسال إشعار داخل التطبيق</h2>
+          <form id="announcementForm" class="form-grid">
+            <label>العنوان<input id="announcementTitle" required></label>
+            <label class="wide">النص<textarea id="announcementBody" rows="3" required></textarea></label>
+            <label class="check-label"><input id="announcementEnabled" type="checkbox"> نشر الآن</label>
+            <button type="submit">حفظ الإشعار</button>
+          </form>
+        </article>
+        <article class="panel">
+          <h2>الإشعارات المنشورة والمجدولة</h2>
+          <div id="announcementsList" class="item-list"></div>
+        </article>
+      </section>
+
+      <section id="view-settings" class="view" hidden>
+        <article class="panel">
+          <h2>إعدادات الخدمة العامة</h2>
+          <form id="settingForm" class="form-grid">
+            <label>مفتاح الإعداد<input id="settingKey" required placeholder="maintenance_mode"></label>
+            <label class="wide">قيمة JSON<textarea id="settingValue" rows="4" required>{}</textarea></label>
+            <label class="check-label"><input id="settingPublic" type="checkbox"> متاح للقراءة العامة</label>
+            <button type="submit">حفظ الإعداد</button>
+          </form>
+        </article>
+        <article class="panel"><h2>الإعدادات الحالية</h2><div id="settingsList" class="item-list"></div></article>
+      </section>
+      <p id="appMessage" class="message" role="status"></p>
+    </main>
+  </div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
