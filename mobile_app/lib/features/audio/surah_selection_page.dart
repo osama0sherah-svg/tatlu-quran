@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
-import '../audio/surah_player_page.dart';
+import 'surah_player_page.dart';
 
 /// يتيح اختيار السورة بعد اختيار القارئ من مكتبة التلاوات.
 class SurahSelectionPage extends StatefulWidget {
