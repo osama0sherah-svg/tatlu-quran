@@ -33,6 +33,7 @@ class _MushafPageState extends State<MushafPage> {
   void initState() {
     super.initState();
     _currentPage = LastReadingStore.page;
+    _fontSize = LastReadingStore.fontSize.clamp(16, 32).toDouble();
     _controller = PageController(initialPage: _currentPage - 1);
     _loading = _load();
   }
@@ -71,6 +72,11 @@ class _MushafPageState extends State<MushafPage> {
           showAyahSheet(context, ayah, _surahName(ayah.surah));
         };
     });
+  }
+
+  void _changeFont(double delta) {
+    setState(() => _fontSize = (_fontSize + delta).clamp(16, 32).toDouble());
+    unawaited(LastReadingStore.saveFontSize(_fontSize));
   }
 
   void _goToPage(int page) {
@@ -222,12 +228,12 @@ class _MushafPageState extends State<MushafPage> {
             actions: [
               IconButton(
                 tooltip: 'تصغير الخط',
-                onPressed: () => setState(() => _fontSize = (_fontSize - 1).clamp(16, 32).toDouble()),
+                onPressed: () => setState(() => _changeFont(-1)),
                 icon: const Icon(Icons.text_decrease),
               ),
               IconButton(
                 tooltip: 'تكبير الخط',
-                onPressed: () => setState(() => _fontSize = (_fontSize + 1).clamp(16, 32).toDouble()),
+                onPressed: () => setState(() => _changeFont(1)),
                 icon: const Icon(Icons.text_increase),
               ),
               IconButton(
