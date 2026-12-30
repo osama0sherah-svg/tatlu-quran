@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/audio/reciter_catalog.dart';
 import '../../core/quran/quran_repository.dart';
 import 'surah_player_page.dart';
 
-/// يتيح اختيار السورة بعد اختيار القارئ من مكتبة التلاوات.
+/// يتيح اختيار سورة متاحة للقارئ المختار.
 class SurahSelectionPage extends StatefulWidget {
   const SurahSelectionPage({super.key});
 
@@ -14,7 +15,7 @@ class SurahSelectionPage extends StatefulWidget {
 
 class _SurahSelectionPageState extends State<SurahSelectionPage> {
   static final RegExp _surahTag = RegExp(
-    r'<sura index="(\\d+)" ayas="\\d+" start="\\d+" name="([^"]+)"',
+    r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
   );
 
   late final Future<Map<int, String>> _loading = _loadNames();
@@ -37,6 +38,7 @@ class _SurahSelectionPageState extends State<SurahSelectionPage> {
 
   @override
   Widget build(BuildContext context) {
+    final reciter = ReciterCatalog.selected.value;
     return Scaffold(
       appBar: AppBar(title: const Text('اختر السورة')),
       body: FutureBuilder<Map<int, String>>(
@@ -49,11 +51,25 @@ class _SurahSelectionPageState extends State<SurahSelectionPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final names = snapshot.data ?? const <int, String>{};
+          final available = List<int>.generate(114, (index) => index + 1)
+              .where((number) => reciter == null || reciter.hasSurah(number))
+              .toList(growable: false);
+          if (available.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'لا تتوفر سور لهذا القارئ في مصدر التلاوة الحالي.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
           return ListView.separated(
-            itemCount: 114,
+            itemCount: available.length,
             separatorBuilder: (_, __) => const Divider(height: 1),
             itemBuilder: (context, index) {
-              final number = index + 1;
+              final number = available[index];
               final name = names[number] ?? 'سورة $number';
               return ListTile(
                 leading: CircleAvatar(child: Text('$number')),
