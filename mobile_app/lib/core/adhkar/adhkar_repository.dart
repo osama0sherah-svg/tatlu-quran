@@ -10,12 +10,14 @@ class AdhkarItem {
     required this.quranRef,
     required this.narrator,
     required this.source,
+    this.repeatCount = 1,
   });
 
   final String? text;
   final String? quranRef;
   final String? narrator;
   final String source;
+  final int repeatCount;
 
   bool get isQuran => quranRef != null && quranRef!.isNotEmpty;
 
@@ -25,6 +27,7 @@ class AdhkarItem {
       quranRef: json['quranRef'] as String?,
       narrator: json['narrator'] as String?,
       source: json['source'] as String? ?? '',
+      repeatCount: (json['repeatCount'] as num?)?.toInt().clamp(1, 999) ?? 1,
     );
   }
 
