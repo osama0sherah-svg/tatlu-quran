@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/quran_repository.dart';
+import '../../core/quran/tafsir_repository.dart';
 import '../../core/saved/saved_store.dart';
 import '../../core/theme/quran_text_style.dart';
 
@@ -41,6 +42,75 @@ class _AyahSheet extends StatelessWidget {
 
   String get _copyText =>
       '$text ﴿${ayah.number}﴾\n$surahName - صفحة ${ayah.page}';
+
+  void _showTafsir(BuildContext context) {
+    final future = TafsirRepository.forAyah(ayah.surah, ayah.number);
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final theme = Theme.of(sheetContext);
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'تفسير $surahName - الآية ${ayah.number}',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                FutureBuilder<String?>(
+                  future: future,
+                  builder: (context, snapshot) {
+                    if (snapshot.connectionState != ConnectionState.done) {
+                      return const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      );
+                    }
+                    if (snapshot.hasError) {
+                      return const Text(
+                        'تعذر تحميل التفسير. تحقق من سلامة ملفات التطبيق.',
+                        textAlign: TextAlign.center,
+                      );
+                    }
+                    final tafsir = snapshot.data;
+                    if (tafsir == null || tafsir.isEmpty) {
+                      return const Text(
+                        'لا تتوفر بيانات تفسير لهذه الآية حاليًا.',
+                        textAlign: TextAlign.center,
+                      );
+                    }
+                    return Text(
+                      tafsir,
+                      textDirection: TextDirection.rtl,
+                      textAlign: TextAlign.justify,
+                      style: theme.textTheme.bodyLarge?.copyWith(height: 1.9),
+                    );
+                  },
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  TafsirRepository.attribution,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   void _copy(BuildContext context) {
     Clipboard.setData(ClipboardData(text: _copyText));
@@ -190,12 +260,12 @@ class _AyahSheet extends StatelessWidget {
               title: const Text('نسخ الآية'),
               onTap: () => _copy(context),
             ),
-            const ListTile(
+            ListTile(
               contentPadding: EdgeInsets.zero,
-              enabled: false,
-              leading: Icon(Icons.menu_book_outlined),
-              title: Text('التفسير'),
-              subtitle: Text('قريبًا'),
+              leading: Icon(Icons.menu_book_outlined, color: primary),
+              title: const Text('التفسير الميسّر'),
+              subtitle: const Text('عرض تفسير هذه الآية'),
+              onTap: () => _showTafsir(context),
             ),
           ],
         ),
