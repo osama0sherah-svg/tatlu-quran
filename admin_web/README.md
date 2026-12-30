@@ -15,7 +15,7 @@
 2. نفّذ ملف الترحيل `supabase/migrations/202612300001_initial_schema.sql` من SQL Editor.
 3. أنشئ حساب الإدارة من Supabase Auth.
 4. عيّن دور الإدارة لهذا الحساب من جهة موثوقة في `app_metadata` بقيمة `role: admin`. لا تستخدم `user_metadata` لهذا الغرض؛ يمكن للمستخدم تعديلها بنفسه.
-5. انسخ `config.example.js` إلى `config.js` وأدخل Project URL وAnon/Publishable Key فقط.
+5. انسخ `config.example.js` إلى `config.js` وأدخل Project URL وPublishable Key فقط.
 6. شغّل اللوحة من خادم HTTPS ثابت، مثل استضافة ملفات ثابتة.
 
 ## الأمان
