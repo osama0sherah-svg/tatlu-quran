@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../quran/last_reading_store.dart';
 import '../saved/saved_store.dart';
+import '../storage/local_store.dart';
 import '../theme/app_theme.dart';
 
 class CloudSyncResult {
@@ -146,6 +147,52 @@ class CloudSyncService {
     await client.from('reading_progress').upsert({
       'user_id': userId,
       'page': page,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id');
+
+    final remoteKhatmah = await client
+        .from('khatmah_progress')
+        .select('start_date,target_days,last_page,updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+    var khatmahPage = LocalStore.getInt('khatma_last_page_v1') ?? 0;
+    var khatmahDays = LocalStore.getInt('khatma_target_days_v1') ?? 30;
+    var khatmahStart = LocalStore.getString('khatma_start_date_v1');
+    var khatmahUpdated = DateTime.tryParse(
+          LocalStore.getString('khatma_updated_at_v1') ?? '',
+        ) ??
+        DateTime.fromMillisecondsSinceEpoch(0);
+
+    if (remoteKhatmah != null) {
+      final remoteUpdated = DateTime.tryParse(
+            remoteKhatmah['updated_at']?.toString() ?? '',
+          ) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      if (remoteUpdated.isAfter(khatmahUpdated)) {
+        khatmahPage = (remoteKhatmah['last_page'] as num).toInt();
+        khatmahDays = (remoteKhatmah['target_days'] as num).toInt();
+        khatmahStart = remoteKhatmah['start_date']?.toString();
+        khatmahUpdated = remoteUpdated;
+        await LocalStore.setInt('khatma_last_page_v1', khatmahPage);
+        await LocalStore.setInt('khatma_target_days_v1', khatmahDays);
+        if (khatmahStart != null) {
+          await LocalStore.setString('khatma_start_date_v1', khatmahStart);
+        }
+        await LocalStore.setString(
+          'khatma_updated_at_v1',
+          khatmahUpdated.toUtc().toIso8601String(),
+        );
+      }
+    }
+
+    final startDate =
+        DateTime.tryParse(khatmahStart ?? '') ?? DateTime.now();
+    await client.from('khatmah_progress').upsert({
+      'user_id': userId,
+      'start_date': startDate.toIso8601String().substring(0, 10),
+      'target_days': khatmahDays,
+      'last_page': khatmahPage.clamp(0, 604).toInt(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     }, onConflict: 'user_id');
 
