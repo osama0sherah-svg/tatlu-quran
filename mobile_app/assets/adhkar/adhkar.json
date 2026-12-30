@@ -1,6 +1,6 @@
 {
   "name": "أذكار الصباح والمساء - تَتْلُو",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "updated": "",
   "note": "نصوص الأحاديث كتبها المطوّر من المصادر المذكورة في كل ذكر. آيات القرآن لا تُكتب هنا، بل تُحمَّل من نص Tanzil عبر المرجع quranRef.",
   "morning": [
@@ -297,6 +297,38 @@
       "narrator": "عقبة بن عامر رضي الله عنه",
       "source": "صحيح مسلم - 234",
       "repeatCount": 1
+    }
+  ],
+  "quranDuas": [
+    {
+      "text": null,
+      "quranRef": "2:201",
+      "narrator": null,
+      "source": "القرآن الكريم - سورة البقرة، الآية 201"
+    },
+    {
+      "text": null,
+      "quranRef": "3:8",
+      "narrator": null,
+      "source": "القرآن الكريم - سورة آل عمران، الآية 8"
+    },
+    {
+      "text": null,
+      "quranRef": "7:23",
+      "narrator": null,
+      "source": "القرآن الكريم - سورة الأعراف، الآية 23"
+    },
+    {
+      "text": null,
+      "quranRef": "20:25-28",
+      "narrator": null,
+      "source": "القرآن الكريم - سورة طه، الآيات 25-28"
+    },
+    {
+      "text": null,
+      "quranRef": "25:74",
+      "narrator": null,
+      "source": "القرآن الكريم - سورة الفرقان، الآية 74"
     }
   ]
 }
