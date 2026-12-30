@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../audio/audio_downloads_page.dart';
 import '../settings/settings_page.dart';
 import 'about_page.dart';
 
@@ -68,6 +69,33 @@ class MoreTabPage extends StatelessWidget {
                   );
                 },
               ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'التلاوات',
+          subtitle: 'إدارة السور المحمّلة والاستماع دون إنترنت',
+          icon: Icons.headphones_outlined,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'التلاوات المحمّلة',
+              subtitle: 'تشغيل أو حذف الملفات الصوتية المحفوظة',
+              icon: Icons.download_for_offline_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AudioDownloadsPage(),
+                  ),
+                );
+              },
             ),
           ],
         ),
