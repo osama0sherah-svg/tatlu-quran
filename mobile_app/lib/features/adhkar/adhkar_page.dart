@@ -56,7 +56,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
   int _count(int index) => _progress['$_sectionKey:$index'] ?? 0;
 
   Future<void> _increment(int index, AdhkarItem item) async {
-    final next = (_count(index) + 1).clamp(0, item.repeatCount);
+    final next = (_count(index) + 1).clamp(0, item.repeatCount).toInt();
     if (next == _count(index)) return;
     setState(() => _progress['$_sectionKey:$index'] = next);
     await AdhkarProgressStore.set(_sectionKey, index, next);
@@ -190,7 +190,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Widget _buildItem(AdhkarItem item, QuranRepository quran, int index) {
-    final count = _count(index).clamp(0, item.repeatCount);
+    final count = _count(index).clamp(0, item.repeatCount).toInt();
     final done = count >= item.repeatCount;
     final text = item.resolveText(quran);
     return Card(
