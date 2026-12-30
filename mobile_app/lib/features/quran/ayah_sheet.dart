@@ -437,6 +437,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
   int? _endMs;
   bool _repeatEnabled = false;
   bool _handlingEnd = false;
+  String? _rangeLabel;
 
   @override
   void initState() {
@@ -500,7 +501,61 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
     await _loadAndPlayAyah();
   }
 
-  Future<void> _loadAndPlayAyah() async {
+  Future<void> _chooseAyahRange() async {
+    final repository = QuranRepository();
+    await repository.loadAyahs();
+    final totalAyahs = repository.ayahsOfSurah(widget.ayah.surah).length;
+    final controller = TextEditingController(
+      text: widget.ayah.number.toString(),
+    );
+    final endAyah = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('تحديد نهاية المقطع'),
+        content: TextField(
+          controller: controller,
+          keyboardType: TextInputType.number,
+          autofocus: true,
+          decoration: InputDecoration(
+            labelText: 'رقم الآية الأخيرة',
+            helperText: 'من ' + widget.ayah.number.toString() + ' إلى ' + totalAyahs.toString(),
+          ),
+          onSubmitted: (_) => Navigator.pop(
+            dialogContext,
+            int.tryParse(controller.text.trim()),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(
+              dialogContext,
+              int.tryParse(controller.text.trim()),
+            ),
+            child: const Text('تشغيل المقطع'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (endAyah == null || !mounted) return;
+    if (endAyah < widget.ayah.number || endAyah > totalAyahs) {
+      setState(() => _error = 'رقم الآية الأخيرة خارج النطاق المحدد.');
+      return;
+    }
+    await _loadAndPlayAyah(
+      startAyah: widget.ayah.number,
+      endAyah: endAyah,
+    );
+  }
+
+  Future<void> _loadAndPlayAyah({
+    int? startAyah,
+    int? endAyah,
+  }) async {
     setState(() {
       _loading = true;
       _error = null;
@@ -536,20 +591,23 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       if (decoded is! List) {
         throw StateError('صيغة توقيت الآيات غير متوقعة.');
       }
-      Map<String, dynamic>? timing;
+      final firstAyah = startAyah ?? widget.ayah.number;
+      final lastAyah = endAyah ?? widget.ayah.number;
+      final timings = <int, Map<String, dynamic>>{};
       for (final row in decoded) {
-        if (row is Map<String, dynamic> &&
-            int.tryParse(row['ayah'].toString()) == widget.ayah.number) {
-          timing = row;
-          break;
+        if (row is Map<String, dynamic>) {
+          final number = int.tryParse(row['ayah'].toString());
+          if (number != null) timings[number] = row;
         }
       }
-      if (timing == null) {
-        throw StateError('لا يتوفر توقيت صوتي لهذه الآية مع القارئ المختار.');
+      final firstTiming = timings[firstAyah];
+      final lastTiming = timings[lastAyah];
+      if (firstTiming == null || lastTiming == null) {
+        throw StateError('لا تتوفر بيانات توقيت لهذا المقطع مع القارئ المختار.');
       }
 
-      final start = int.tryParse(timing['start_time'].toString());
-      final end = int.tryParse(timing['end_time'].toString());
+      final start = int.tryParse(firstTiming['start_time'].toString());
+      final end = int.tryParse(lastTiming['end_time'].toString());
       if (start == null || end == null || end <= start) {
         throw StateError('بيانات توقيت الآية غير صالحة.');
       }
@@ -560,6 +618,9 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       await _player.seek(Duration(milliseconds: start));
       _startMs = start;
       _endMs = end;
+      _rangeLabel = firstAyah == lastAyah
+          ? 'الآية ' + firstAyah.toString()
+          : 'الآيات ' + firstAyah.toString() + ' - ' + lastAyah.toString();
       _playWithoutWaiting();
     } catch (error) {
       if (!mounted) return;
@@ -594,6 +655,22 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
               : null,
           onTap: _loading ? null : _togglePlayback,
         ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _loading ? null : _chooseAyahRange,
+            icon: const Icon(Icons.queue_music_outlined),
+            label: const Text('اختيار مقطع من هذه الآية'),
+          ),
+        ),
+        if (_rangeLabel != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              'المقطع المحدد: $_rangeLabel',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
