@@ -23,32 +23,32 @@ jobs:
             --output mushaf-hafs-ai.zip
           echo "C2FA8D93A7C4F689B58EB32756E1AE56CD1B7CE4826F63E09723BE8B092224FB  mushaf-hafs-ai.zip" | sha256sum --check
           unzip -q mushaf-hafs-ai.zip '1441-mushaf-hafs-ai/001___Hafs39__DM.ai' -d mushaf-source
-      - name: Install vector renderer
+      - name: Install PDF renderers
         run: |
           sudo apt-get update
           sudo apt-get install -y inkscape ghostscript imagemagick poppler-utils
-      - name: Diagnose source and attempt both renderers
+      - name: Render sample with independent PDF engines
         shell: bash
         run: |
-          set -u
-          SOURCE="mushaf-source/1441-mushaf-hafs-ai/001___Hafs39__DM.ai"
+          set +e
+          SOURCE="$GITHUB_WORKSPACE/mushaf-source/1441-mushaf-hafs-ai/001___Hafs39__DM.ai"
           mkdir -p preview
-          file "$SOURCE" | tee preview/source-file-type.txt
-          head -c 64 "$SOURCE" | xxd | tee preview/source-header.txt
-          grep -a -m 3 -E '%PDF|%!PS|AIPrivateData|Adobe Illustrator' "$SOURCE" > preview/source-signatures.txt || true
-          (pdfinfo "$SOURCE" > preview/pdfinfo.txt 2>&1) || true
-          (inkscape "$SOURCE" --export-type=png --export-filename=preview/inkscape-page-001.png --export-width=1600 > preview/inkscape.log 2>&1)
-          echo "inkscape_exit=$?" >> preview/render-status.txt
-          (gs -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r150 -sOutputFile=preview/ghostscript-page-001.png "$SOURCE" > preview/ghostscript.log 2>&1)
+          file "$SOURCE" > preview/source-file-type.txt 2>&1
+          pdfinfo "$SOURCE" > preview/pdfinfo.txt 2>&1
+          pdftocairo -png -r 180 -f 1 -l 1 "$SOURCE" preview/poppler-page
+          echo "pdftocairo_exit=$?" >> preview/render-status.txt
+          gs -dNOSAFER -dBATCH -dNOPAUSE -sDEVICE=png16m -r180 -sOutputFile="$GITHUB_WORKSPACE/preview/ghostscript-page-001.png" "$SOURCE" > preview/ghostscript.log 2>&1
           echo "ghostscript_exit=$?" >> preview/render-status.txt
-          file preview/*.png > preview/rendered-file-types.txt 2>&1 || true
-          identify preview/*.png > preview/rendered-image-info.txt 2>&1 || true
+          inkscape "$SOURCE" --export-type=png --export-filename=preview/inkscape-page-001.png --export-width=1600 > preview/inkscape.log 2>&1
+          echo "inkscape_exit=$?" >> preview/render-status.txt
+          file preview/*.png > preview/rendered-file-types.txt 2>&1
+          identify preview/*.png > preview/rendered-image-info.txt 2>&1
           ls -lah preview > preview/file-list.txt
-      - name: Upload diagnostics and any previews
+      - name: Upload render comparison
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: official-mushaf-render-diagnostics
+          name: official-mushaf-render-engine-comparison
           path: preview/
           if-no-files-found: warn
           retention-days: 14
