@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'dart:async';
 import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
@@ -466,8 +467,8 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       if (_player.position.inMilliseconds >= _endMs!) {
         await _player.seek(Duration(milliseconds: _startMs!));
       }
-      await _player.play();
       if (mounted) setState(() => _playing = true);
+      unawaited(_player.play());
       return;
     }
 
@@ -534,8 +535,8 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       await _player.seek(Duration(milliseconds: start));
       _startMs = start;
       _endMs = end;
-      await _player.play();
       if (mounted) setState(() => _playing = true);
+      unawaited(_player.play());
     } catch (error) {
       if (!mounted) return;
       final message = error is StateError
