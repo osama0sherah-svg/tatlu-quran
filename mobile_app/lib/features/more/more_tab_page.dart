@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../account/account_page.dart';
+import '../khatma/daily_reminder_page.dart';
 import '../audio/audio_downloads_page.dart';
 import '../settings/settings_page.dart';
 import 'about_page.dart';
@@ -94,6 +95,33 @@ class MoreTabPage extends StatelessWidget {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const AudioDownloadsPage(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'الورد اليومي',
+          subtitle: 'متابعة الختمة وضبط موعد التذكير',
+          icon: Icons.auto_stories_outlined,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'تذكير الورد اليومي',
+              subtitle: 'تنبيه محلي في الوقت الذي تختاره',
+              icon: Icons.notifications_active_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DailyReminderPage(),
                   ),
                 );
               },
