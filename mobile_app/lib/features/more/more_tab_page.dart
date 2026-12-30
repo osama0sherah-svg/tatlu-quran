@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../account/account_page.dart';
 import '../audio/audio_downloads_page.dart';
 import '../settings/settings_page.dart';
 import 'about_page.dart';
@@ -116,7 +117,13 @@ class MoreTabPage extends StatelessWidget {
               textColor: textColor,
               secondaryColor: secondaryColor,
               accent: accent,
-              onTap: () => _showSoon(context, 'الحساب والدخول'),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AccountPage(),
+                  ),
+                );
+              },
             ),
           ],
         ),
