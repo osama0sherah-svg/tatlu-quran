@@ -103,7 +103,7 @@ class _AudioDownloadsPageState extends State<AudioDownloadsPage> {
                 ),
                 title: Text(item.surahName),
                 subtitle: Text(
-                  '\${item.reciterName} • \${AudioDownloadStore.formatBytes(item.bytes)}',
+                  '${item.reciterName} • ${AudioDownloadStore.formatBytes(item.bytes)}',
                 ),
                 onTap: () => _play(item),
                 trailing: IconButton(
