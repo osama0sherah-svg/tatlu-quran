@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/quran/last_reading_store.dart';
 import '../../core/quran/quran_repository.dart';
 import '../../core/quran/quran_structure.dart';
 import '../../core/theme/quran_text_style.dart';
@@ -43,8 +46,9 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   @override
   void initState() {
     super.initState();
-    final start = _clampPage(widget.initialPage ?? 1);
+    final start = _clampPage(widget.initialPage ?? LastReadingStore.page);
     _currentPage = start;
+    unawaited(LastReadingStore.savePage(start));
     _pageController = PageController(initialPage: start - 1);
     _loading = _load();
   }
@@ -158,6 +162,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
       _pageController.jumpToPage(target - 1);
     }
     setState(() => _currentPage = target);
+    unawaited(LastReadingStore.savePage(target));
   }
 
   Future<void> _openIndex() async {
@@ -396,7 +401,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
       body: PageView.builder(
         controller: _pageController,
         itemCount: _pageTotal,
-        onPageChanged: (index) => setState(() => _currentPage = index + 1),
+        onPageChanged: (index) {
+          final page = index + 1;
+          setState(() => _currentPage = page);
+          unawaited(LastReadingStore.savePage(page));
+        },
         itemBuilder: (context, index) => _buildPage(index + 1),
       ),
       bottomNavigationBar: SafeArea(
