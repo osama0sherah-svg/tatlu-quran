@@ -5,6 +5,14 @@ import 'package:tatlu_quran/core/adhkar/adhkar_repository.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('parses repeat target and defaults it to one', () {
+    final repeated = AdhkarItem.fromJson({'text': 'ذكر', 'repeatCount': 3});
+    final single = AdhkarItem.fromJson({'text': 'ذكر'});
+
+    expect(repeated.repeatCount, 3);
+    expect(single.repeatCount, 1);
+  });
+
   test('loads morning and evening adhkar from the bundled asset', () async {
     final collection = await AdhkarRepository.load();
 
