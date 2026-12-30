@@ -71,6 +71,8 @@ class AdhkarCollection {
     this.mosqueExit = const [],
     this.food = const [],
     this.wudu = const [],
+    this.toiletEntry = const [],
+    this.toiletExit = const [],
     this.quranDuas = const [],
     this.tasbih = const [],
   });
@@ -87,6 +89,8 @@ class AdhkarCollection {
   final List<AdhkarItem> mosqueExit;
   final List<AdhkarItem> food;
   final List<AdhkarItem> wudu;
+  final List<AdhkarItem> toiletEntry;
+  final List<AdhkarItem> toiletExit;
   final List<AdhkarItem> quranDuas;
   final List<AdhkarItem> tasbih;
 
@@ -113,6 +117,8 @@ class AdhkarCollection {
       mosqueExit: parse('mosqueExit'),
       food: parse('food'),
       wudu: parse('wudu'),
+      toiletEntry: parse('toiletEntry'),
+      toiletExit: parse('toiletExit'),
       quranDuas: parse('quranDuas'),
       tasbih: parse('tasbih'),
     );
