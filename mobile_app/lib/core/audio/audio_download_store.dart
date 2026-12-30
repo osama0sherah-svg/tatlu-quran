@@ -60,7 +60,7 @@ class AudioDownloadStore {
 
   static Future<Directory> _directory() async {
     final root = await getApplicationDocumentsDirectory();
-    final directory = Directory('\${root.path}/$_folderName');
+    final directory = Directory('${root.path}/$_folderName');
     if (!await directory.exists()) await directory.create(recursive: true);
     return directory;
   }
@@ -135,13 +135,13 @@ class AudioDownloadStore {
         .get(Uri.parse(reciter.surahUrl(surah)))
         .timeout(const Duration(minutes: 4));
     if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-      throw HttpException('تعذر تنزيل ملف التلاوة (\${response.statusCode}).');
+      throw HttpException('تعذر تنزيل ملف التلاوة (${response.statusCode}).');
     }
 
     final directory = await _directory();
     final safeId = reciter.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     final file = File(
-      '\${directory.path}/\${safeId}_\${surah.toString().padLeft(3, '0')}.mp3',
+      '${directory.path}/${safeId}_${surah.toString().padLeft(3, '0')}.mp3',
     );
     await file.writeAsBytes(response.bodyBytes, flush: true);
 
@@ -171,8 +171,8 @@ class AudioDownloadStore {
 
   static String formatBytes(int bytes) {
     if (bytes < 1024 * 1024) {
-      return '\${(bytes / 1024).toStringAsFixed(0)} كيلوبايت';
+      return '${(bytes / 1024).toStringAsFixed(0)} كيلوبايت';
     }
-    return '\${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميجابايت';
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميجابايت';
   }
 }
