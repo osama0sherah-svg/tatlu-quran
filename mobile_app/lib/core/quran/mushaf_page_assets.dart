@@ -56,9 +56,12 @@ class MushafPageAsset {
     final page = _asInt(json['page'], 'page');
     final image = json['image'];
     final rawHotspots = json['hotspots'];
+    final expectedImage =
+        "assets/mushaf/pages/page_${page.toString().padLeft(3, '0')}.webp";
     if (page < 1 || page > 604 ||
         image is! String ||
-        !RegExp(r'^assets/mushaf/pages/page_\d{3}\.webp$').hasMatch(image) ||
+        !RegExp(r'^assets/mushaf/pages/page_\\d{3}\\.webp$').hasMatch(image) ||
+        image != expectedImage ||
         rawHotspots is! List) {
       throw const FormatException('بيانات صفحة المصحف غير صالحة');
     }
