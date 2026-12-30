@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../core/cloud/cloud_sync_service.dart';
 import '../../core/cloud/supabase_config.dart';
 
 class AccountPage extends StatefulWidget {
@@ -15,6 +16,7 @@ class _AccountPageState extends State<AccountPage> {
   final TextEditingController _passwordController = TextEditingController();
   bool _creatingAccount = false;
   bool _busy = false;
+  bool _syncing = false;
   String? _message;
   bool _error = false;
 
@@ -74,6 +76,31 @@ class _AccountPageState extends State<AccountPage> {
       });
     } finally {
       if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _syncNow() async {
+    if (_syncing) return;
+    setState(() {
+      _syncing = true;
+      _message = null;
+    });
+    try {
+      final result = await CloudSyncService.syncNow();
+      if (!mounted) return;
+      setState(() {
+        _message =
+            'اكتملت المزامنة: ${result.bookmarks} علامة، ${result.favorites} آية مفضلة، ${result.notes} ملاحظة. آخر صفحة: ${result.page}.';
+        _error = false;
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _message = 'تعذرت المزامنة: $error';
+        _error = true;
+      });
+    } finally {
+      if (mounted) setState(() => _syncing = false);
     }
   }
 
@@ -147,10 +174,21 @@ class _AccountPageState extends State<AccountPage> {
           child: Padding(
             padding: EdgeInsets.all(16),
             child: Text(
-              'تم ربط تسجيل الدخول. مزامنة المفضلة والملاحظات والتقدم بين الأجهزة تحتاج استكمال ربط مخزن البيانات السحابي قبل تفعيلها.',
+              'يمكنك دمج العلامات والمفضلة والملاحظات وموضع القراءة مع حسابك. المزامنة الحالية تضيف وتدمج العناصر، ولا تنقل عمليات الحذف بين الأجهزة بعد.',
               textAlign: TextAlign.center,
             ),
           ),
+        ),
+        FilledButton.icon(
+          onPressed: _syncing ? null : _syncNow,
+          icon: _syncing
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.sync),
+          label: const Text('مزامنة البيانات المحفوظة'),
         ),
         if (_message != null)
           Text(
