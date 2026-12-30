@@ -59,6 +59,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
     // أول مرة: نسجّل تاريخ البداية حتى لا يتغير مع كل فتح للتطبيق.
     final now = DateTime.now();
     LocalStore.setString(_startDateKey, now.toIso8601String());
+    LocalStore.setString('khatma_updated_at_v1', now.toUtc().toIso8601String());
     return now;
   }
 
@@ -66,6 +67,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
     LocalStore.setInt(_lastPageKey, _lastPage);
     LocalStore.setInt(_targetDaysKey, _targetDays);
     LocalStore.setString(_startDateKey, _startDate.toIso8601String());
+    LocalStore.setString(
+      'khatma_updated_at_v1',
+      DateTime.now().toUtc().toIso8601String(),
+    );
   }
 
   // ---------- الحساب ----------
