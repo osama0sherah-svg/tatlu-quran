@@ -208,6 +208,37 @@ class SavedStore {
     _saveNotes();
   }
 
+  /// يدمج بيانات الحساب السحابية مع البيانات المحلية دون حذف عناصر أي جهاز.
+  static void mergeCloudData({
+    required List<int> cloudBookmarks,
+    required List<SavedAyah> cloudFavorites,
+    required List<AyahNote> cloudNotes,
+  }) {
+    final mergedBookmarks = <int>{...bookmarks.value, ...cloudBookmarks}.toList()
+      ..sort();
+    final favoriteMap = <String, SavedAyah>{
+      for (final item in favorites.value)
+        '${item.surah}:${item.number}': item,
+      for (final item in cloudFavorites)
+        '${item.surah}:${item.number}': item,
+    };
+    final noteMap = <int, AyahNote>{};
+    for (final note in [...notes.value, ...cloudNotes]) {
+      final existing = noteMap[note.id];
+      if (existing == null || note.updatedAt.isAfter(existing.updatedAt)) {
+        noteMap[note.id] = note;
+      }
+    }
+
+    bookmarks.value = mergedBookmarks;
+    favorites.value = favoriteMap.values.toList();
+    notes.value = noteMap.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    _saveBookmarks();
+    _saveFavorites();
+    _saveNotes();
+  }
+
   // ---------- الحفظ ----------
 
   static void _saveFavorites() {
