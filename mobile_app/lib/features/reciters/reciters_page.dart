@@ -4,7 +4,10 @@ import '../../core/audio/reciter_catalog.dart';
 
 /// مكتبة القراء من دليل MP3Quran، مع حفظ آخر قائمة تم تحميلها.
 class RecitersPage extends StatefulWidget {
-  const RecitersPage({super.key});
+  const RecitersPage({super.key, this.surah});
+
+  /// إذا حُددت سورة، نعرض فقط التسجيلات التي تحتوي عليها.
+  final int? surah;
 
   @override
   State<RecitersPage> createState() => _RecitersPageState();
@@ -38,7 +41,9 @@ class _RecitersPageState extends State<RecitersPage> {
         ],
       ),
       body: FutureBuilder<List<Reciter>>(
-        future: _loading,
+        future: _loading.then((items) => widget.surah == null
+            ? items
+            : items.where((item) => item.hasSurah(widget.surah!)).toList()),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return _message(
@@ -52,7 +57,9 @@ class _RecitersPageState extends State<RecitersPage> {
           final reciters = snapshot.data ?? const <Reciter>[];
           if (reciters.isEmpty) {
             return _message(
-              'لا توجد قائمة قراء محفوظة بعد. اتصل بالإنترنت لتحديث القائمة.',
+              widget.surah == null
+                  ? 'لا توجد قائمة قراء محفوظة بعد. اتصل بالإنترنت لتحديث القائمة.'
+                  : 'لا تتوفر تلاوات لهذه السورة في القائمة الحالية.',
               action: _refresh,
             );
           }
