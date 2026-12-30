@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import '../../core/audio/reciter_catalog.dart';
+import '../../core/quran/quran_repository.dart';
 import '../reciters/reciters_page.dart';
 
-/// يشغّل سورة كاملة بالقارئ المختار. الصوت يُبث من الإنترنت، ولا يُحفظ داخل التطبيق بعد.
+/// مشغل تلاوات السور مع دعم التحكم بالخلفية عبر إشعار النظام.
 class SurahPlayerPage extends StatefulWidget {
   const SurahPlayerPage({
     super.key,
@@ -21,13 +25,22 @@ class SurahPlayerPage extends StatefulWidget {
 }
 
 class _SurahPlayerPageState extends State<SurahPlayerPage> {
+  static final RegExp _surahTag = RegExp(
+    r'<sura index="(\d+)" ayas="\d+" start="\d+" name="([^"]+)"',
+  );
+
   final AudioPlayer _player = AudioPlayer();
   Reciter? _reciter;
+  late int _surah;
+  late String _surahName;
   String? _error;
+  bool _repeatOne = false;
 
   @override
   void initState() {
     super.initState();
+    _surah = widget.surah;
+    _surahName = widget.surahName;
     _initialize();
   }
 
@@ -38,10 +51,24 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   }
 
   Future<void> _initialize() async {
-    await ReciterCatalog.restoreSelected();
-    if (!mounted) return;
-    setState(() => _reciter = ReciterCatalog.selected.value);
-    if (_reciter != null) await _start();
+    try {
+      await ReciterCatalog.restoreSelected();
+      if (!mounted) return;
+      final selected = ReciterCatalog.selected.value;
+      if (selected == null) {
+        setState(() => _error = 'اختر قارئًا لبدء التلاوة.');
+        return;
+      }
+      if (!selected.hasSurah(_surah)) {
+        setState(() => _error = 'هذه السورة غير متاحة للقارئ المختار.');
+        return;
+      }
+      setState(() => _reciter = selected);
+      await _start();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'تعذر تهيئة مشغل التلاوة. حاول مرة أخرى.');
+    }
   }
 
   Future<void> _start() async {
@@ -52,21 +79,26 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     try {
       await _player.setAudioSource(
         AudioSource.uri(
-          Uri.parse(reciter.surahUrl(widget.surah)),
+          Uri.parse(reciter.surahUrl(_surah)),
           tag: MediaItem(
-            id: '${reciter.id}-${widget.surah}',
+            id: '${reciter.id}-$_surah',
             album: 'تَتْلُو | القرآن الكريم',
-            title: widget.surahName,
+            title: _surahName,
             artist: reciter.name,
           ),
         ),
       );
       if (!mounted) return;
-      _player.play();
+      unawaited(_player.play().catchError((Object error) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'تعذّر تشغيل التلاوة. تحقق من اتصال الإنترنت وحاول مجددًا.';
+        });
+      }));
     } catch (_) {
       if (!mounted) return;
       setState(() {
-        _error = 'تعذّر تشغيل التلاوة. تأكد من اتصال الإنترنت وحاول مرة أخرى.';
+        _error = 'تعذّر تحميل التلاوة. تحقق من اتصال الإنترنت وحاول مجددًا.';
       });
     }
   }
@@ -74,7 +106,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   Future<void> _pickReciter() async {
     final picked = await Navigator.push<Reciter>(
       context,
-      MaterialPageRoute(builder: (_) => RecitersPage(surah: widget.surah)),
+      MaterialPageRoute(builder: (_) => RecitersPage(surah: _surah)),
     );
     if (picked == null || !mounted) return;
 
@@ -95,7 +127,43 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     if (state.processingState == ProcessingState.completed) {
       await _player.seek(Duration.zero);
     }
-    _player.play();
+    unawaited(_player.play());
+  }
+
+  Future<void> _changeSurah(int delta) async {
+    final reciter = _reciter;
+    final target = _surah + delta;
+    if (reciter == null || target < 1 || target > 114 ||
+        !reciter.hasSurah(target)) {
+      return;
+    }
+
+    try {
+      final xml = await rootBundle.loadString(QuranRepository.metadataAssetPath);
+      String? name;
+      for (final match in _surahTag.allMatches(xml)) {
+        if (int.parse(match.group(1)!) == target) {
+          name = match.group(2);
+          break;
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        _surah = target;
+        _surahName = name ?? 'سورة $target';
+      });
+      await _start();
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _error = 'تعذر الانتقال إلى السورة المطلوبة.');
+    }
+  }
+
+  Future<void> _toggleRepeat() async {
+    final next = !_repeatOne;
+    await _player.setLoopMode(next ? LoopMode.one : LoopMode.off);
+    if (!mounted) return;
+    setState(() => _repeatOne = next);
   }
 
   String _formatDuration(Duration? duration) {
@@ -103,120 +171,156 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     final minutes = duration.inMinutes.remainder(60).toString().padLeft(2, '0');
     final seconds = duration.inSeconds.remainder(60).toString().padLeft(2, '0');
     final hours = duration.inHours;
-    return hours > 0
-        ? '$hours:$minutes:$seconds'
-        : '$minutes:$seconds';
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
   }
 
-  Widget _buildControls() {
-    return Column(
-      children: [
-        StreamBuilder<Duration?>(
-          stream: _player.durationStream,
-          builder: (context, durationSnapshot) {
-            final duration = durationSnapshot.data;
-            final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
-            return StreamBuilder<Duration>(
-              stream: _player.positionStream,
-              builder: (context, positionSnapshot) {
-                final positionMs = (positionSnapshot.data?.inMilliseconds ?? 0)
-                    .toDouble();
-                final sliderMax = maxMs > 0 ? maxMs : 1.0;
-                final sliderValue = positionMs.clamp(0.0, sliderMax);
-                return Column(
-                  children: [
-                    Slider(
-                      min: 0,
-                      max: sliderMax,
-                      value: sliderValue,
-                      onChanged: maxMs <= 0
-                          ? null
-                          : (value) => _player.seek(
-                                Duration(milliseconds: value.round()),
-                              ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(_formatDuration(positionSnapshot.data)),
-                          Text(_formatDuration(duration)),
-                        ],
-                      ),
-                    ),
-                  ],
-                );
-              },
+  Widget _buildProgress() {
+    return StreamBuilder<Duration?>(
+      stream: _player.durationStream,
+      builder: (context, durationSnapshot) {
+        final duration = durationSnapshot.data;
+        final maxMs = (duration?.inMilliseconds ?? 0).toDouble();
+        return StreamBuilder<Duration>(
+          stream: _player.positionStream,
+          builder: (context, positionSnapshot) {
+            final position = positionSnapshot.data ?? Duration.zero;
+            final positionMs = position.inMilliseconds.toDouble();
+            final sliderMax = maxMs > 0 ? maxMs : 1.0;
+            final sliderValue = positionMs.clamp(0.0, sliderMax);
+            return Column(
+              children: [
+                Slider(
+                  min: 0,
+                  max: sliderMax,
+                  value: sliderValue,
+                  onChanged: maxMs <= 0
+                      ? null
+                      : (value) => _player.seek(
+                            Duration(milliseconds: value.round()),
+                          ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(_formatDuration(position)),
+                      Text(_formatDuration(duration)),
+                    ],
+                  ),
+                ),
+              ],
             );
           },
-        ),
-        const SizedBox(height: 12),
-        StreamBuilder<PlayerState>(
-          stream: _player.playerStateStream,
-          builder: (context, snapshot) {
-            final state = snapshot.data;
-            final processing = state?.processingState;
+        );
+      },
+    );
+  }
 
-            if (processing == ProcessingState.loading ||
-                processing == ProcessingState.buffering) {
-              return const SizedBox(
-                width: 56,
-                height: 56,
+  Widget _buildTransport() {
+    final reciter = _reciter;
+    final canPrevious = reciter != null && _surah > 1 &&
+        reciter.hasSurah(_surah - 1);
+    final canNext = reciter != null && _surah < 114 &&
+        reciter.hasSurah(_surah + 1);
+
+    return StreamBuilder<PlayerState>(
+      stream: _player.playerStateStream,
+      builder: (context, snapshot) {
+        final state = snapshot.data;
+        final processing = state?.processingState;
+        final busy = processing == ProcessingState.loading ||
+            processing == ProcessingState.buffering;
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              tooltip: 'السورة السابقة',
+              onPressed: canPrevious ? () => _changeSurah(-1) : null,
+              icon: const Icon(Icons.skip_previous_rounded),
+              iconSize: 34,
+            ),
+            const SizedBox(width: 16),
+            if (busy)
+              const SizedBox(
+                width: 58,
+                height: 58,
                 child: CircularProgressIndicator(),
-              );
-            }
-
-            final playing = state?.playing ?? false;
-            return IconButton.filled(
-              iconSize: 48,
-              tooltip: playing ? 'إيقاف مؤقت' : 'تشغيل',
-              icon: Icon(playing ? Icons.pause : Icons.play_arrow),
-              onPressed: state == null ? null : () => _togglePlay(state),
-            );
-          },
-        ),
-      ],
+              )
+            else
+              IconButton.filled(
+                iconSize: 48,
+                tooltip: state?.playing == true ? 'إيقاف مؤقت' : 'تشغيل',
+                icon: Icon(
+                  state?.playing == true ? Icons.pause : Icons.play_arrow,
+                ),
+                onPressed: state == null ? null : () => _togglePlay(state),
+              ),
+            const SizedBox(width: 16),
+            IconButton(
+              tooltip: 'السورة التالية',
+              onPressed: canNext ? () => _changeSurah(1) : null,
+              icon: const Icon(Icons.skip_next_rounded),
+              iconSize: 34,
+            ),
+          ],
+        );
+      },
     );
   }
 
   @override
   Widget build(BuildContext context) {
     final reciter = _reciter;
-
     return Scaffold(
-      appBar: AppBar(title: Text(widget.surahName)),
+      appBar: AppBar(title: Text(_surahName)),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              const Icon(Icons.menu_book_rounded, size: 76),
+              const SizedBox(height: 18),
               Text(
-                reciter?.name ?? 'لم تختر قارئًا بعد',
-                style: Theme.of(context).textTheme.titleLarge,
+                _surahName,
+                style: Theme.of(context).textTheme.headlineSmall,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 8),
+              Text(
+                reciter?.name ?? 'جارٍ تحميل بيانات القارئ',
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 28),
               if (_error != null)
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.only(bottom: 12),
                   child: Text(_error!, textAlign: TextAlign.center),
                 ),
-              if (reciter == null)
-                FilledButton(
-                  onPressed: _pickReciter,
-                  child: const Text('اختر القارئ'),
-                )
-              else ...[
-                _buildControls(),
-                const SizedBox(height: 16),
-                TextButton(
-                  onPressed: _pickReciter,
-                  child: const Text('تغيير القارئ'),
-                ),
-              ],
-              const SizedBox(height: 24),
+              _buildProgress(),
+              const SizedBox(height: 16),
+              _buildTransport(),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  IconButton(
+                    tooltip: _repeatOne ? 'إلغاء تكرار السورة' : 'تكرار السورة',
+                    onPressed: _toggleRepeat,
+                    color: _repeatOne
+                        ? Theme.of(context).colorScheme.primary
+                        : null,
+                    icon: const Icon(Icons.repeat_one_rounded),
+                  ),
+                  TextButton(
+                    onPressed: _pickReciter,
+                    child: const Text('تغيير القارئ'),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 18),
               const Text(
                 'مصدر بيانات القراء والتلاوات: MP3Quran.net',
                 textAlign: TextAlign.center,
