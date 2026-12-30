@@ -601,7 +601,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
                 ? null
                 : () => setState(() => _repeatEnabled = !_repeatEnabled),
             icon: Icon(
-              _repeatEnabled ? Icons.repeat_one_on : Icons.repeat_one,
+              _repeatEnabled ? Icons.repeat_one_rounded : Icons.repeat_one_rounded,
               color: _repeatEnabled
                   ? Theme.of(context).colorScheme.primary
                   : null,
