@@ -32,6 +32,24 @@ void main() {
       expect(assets.page(1)?.hotspots.single.ayah, 1);
     });
 
+    test('rejects image filename that does not match its page number', () {
+      expect(
+        () => MushafPageAssets.parse('''
+        {
+          "edition": "Madinah Hafs",
+          "pages": [
+            {
+              "page": 1,
+              "image": "assets/mushaf/pages/page_002.webp",
+              "hotspots": []
+            }
+          ]
+        }
+        '''),
+        throwsFormatException,
+      );
+    });
+
     test('rejects duplicate page numbers', () {
       expect(
         () => MushafPageAssets.parse('''
