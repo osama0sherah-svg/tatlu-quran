@@ -28,7 +28,8 @@ class _RecitersPageState extends State<RecitersPage> {
   String _normalize(String value) {
     return value
         .toLowerCase()
-        .replaceAll(RegExp('[ً-ٰ]'), '')
+        .replaceAll(RegExp(r'[\u064B-\u065F\u0670]'), '')
+        .replaceAll('\u0640', '')
         .replaceAll(RegExp('[أإآ]'), 'ا')
         .replaceAll('ى', 'ي')
         .trim();
