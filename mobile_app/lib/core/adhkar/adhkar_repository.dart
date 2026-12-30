@@ -55,8 +55,14 @@ class AdhkarItem {
 }
 
 class AdhkarCollection {
-  const AdhkarCollection(
-      {required this.name, required this.morning, required this.evening});
+  const AdhkarCollection({
+    required this.name,
+    required this.morning,
+    required this.evening,
+    this.afterPrayer = const [],
+    this.sleep = const [],
+    this.waking = const [],
+  });
 
   final String name;
   final List<AdhkarItem> morning;
