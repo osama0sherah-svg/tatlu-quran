@@ -38,6 +38,9 @@ create table if not exists public.favorites (
   user_id uuid not null references auth.users(id) on delete cascade,
   surah integer not null check (surah between 1 and 114),
   ayah integer not null check (ayah > 0),
+  page integer not null check (page between 1 and 604),
+  surah_name text not null default '',
+  text text not null default '',
   created_at timestamptz not null default now(),
   primary key (user_id, surah, ayah)
 );
@@ -45,13 +48,15 @@ create table if not exists public.favorites (
 create table if not exists public.notes (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
+  local_id text not null,
   surah integer check (surah between 1 and 114),
   ayah integer check (ayah > 0),
   title text not null default '',
   body text not null,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check ((surah is null and ayah is null) or (surah is not null and ayah is not null))
+  check ((surah is null and ayah is null) or (surah is not null and ayah is not null)),
+  unique (user_id, local_id)
 );
 
 create table if not exists public.khatmah_progress (
