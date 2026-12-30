@@ -62,11 +62,35 @@ class ReciterCatalog {
 
   static const String assetPath = 'assets/audio/reciters.json';
   static const String _cacheKey = 'tatlu_reciters_cache_v1';
+  static const String _selectedKey = 'tatlu_selected_reciter_v1';
   static const String _apiUrl =
       'https://www.mp3quran.net/api/v3/reciters?language=ar';
 
   static List<Reciter>? _cache;
   static final ValueNotifier<Reciter?> selected = ValueNotifier<Reciter?>(null);
+
+  static Future<void> restoreSelected() async {
+    final preferences = await SharedPreferences.getInstance();
+    final selectedId = preferences.getString(_selectedKey);
+    if (selectedId == null) return;
+    final reciters = await load();
+    for (final reciter in reciters) {
+      if (reciter.id == selectedId) {
+        selected.value = reciter;
+        return;
+      }
+    }
+  }
+
+  static Future<void> setSelected(Reciter? reciter) async {
+    selected.value = reciter;
+    final preferences = await SharedPreferences.getInstance();
+    if (reciter == null) {
+      await preferences.remove(_selectedKey);
+    } else {
+      await preferences.setString(_selectedKey, reciter.id);
+    }
+  }
 
   static Future<List<Reciter>> load({bool refresh = false}) async {
     if (!refresh && _cache != null) return _cache!;
