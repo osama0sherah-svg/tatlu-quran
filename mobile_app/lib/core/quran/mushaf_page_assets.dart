@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
+
 /// بيانات صفحات المصحف المصوّر ونقاط الضغط المرتبطة بالآيات.
 /// الإحداثيات نسبية (0..1) إلى أبعاد الصورة الأصلية.
 class MushafAyahHotspot {
@@ -86,6 +88,11 @@ class MushafPageAssets {
           .every(pages.containsKey);
 
   MushafPageAsset? page(int pageNumber) => pages[pageNumber];
+
+  static Future<MushafPageAssets> load() async {
+    final source = await rootBundle.loadString(manifestAsset);
+    return parse(source);
+  }
 
   static MushafPageAssets parse(String source) {
     final decoded = jsonDecode(source);
