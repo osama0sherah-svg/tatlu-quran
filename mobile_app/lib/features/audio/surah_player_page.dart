@@ -5,9 +5,11 @@ import 'package:flutter/services.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
+import '../../core/audio/audio_download_store.dart';
 import '../../core/audio/reciter_catalog.dart';
 import '../../core/quran/quran_repository.dart';
 import '../reciters/reciters_page.dart';
+import 'audio_downloads_page.dart';
 
 /// مشغل تلاوات السور مع دعم التحكم بالخلفية عبر إشعار النظام.
 class SurahPlayerPage extends StatefulWidget {
@@ -35,6 +37,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   late String _surahName;
   String? _error;
   bool _repeatOne = false;
+  bool _downloading = false;
 
   @override
   void initState() {
@@ -77,16 +80,20 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
 
     setState(() => _error = null);
     try {
+      final mediaItem = MediaItem(
+        id: '${reciter.id}-$_surah',
+        album: 'تَتْلُو | القرآن الكريم',
+        title: _surahName,
+        artist: reciter.name,
+      );
+      final localFile = await AudioDownloadStore.fileFor(reciter.id, _surah);
       await _player.setAudioSource(
-        AudioSource.uri(
-          Uri.parse(reciter.surahUrl(_surah)),
-          tag: MediaItem(
-            id: '${reciter.id}-$_surah',
-            album: 'تَتْلُو | القرآن الكريم',
-            title: _surahName,
-            artist: reciter.name,
-          ),
-        ),
+        localFile != null
+            ? AudioSource.file(localFile.path, tag: mediaItem)
+            : AudioSource.uri(
+                Uri.parse(reciter.surahUrl(_surah)),
+                tag: mediaItem,
+              ),
       );
       if (!mounted) return;
       unawaited(_player.play().catchError((Object error) {
@@ -117,6 +124,36 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
       _error = null;
     });
     await _start();
+  }
+
+  Future<void> _downloadCurrentSurah() async {
+    final reciter = _reciter;
+    if (reciter == null || _downloading) return;
+    setState(() => _downloading = true);
+    try {
+      await AudioDownloadStore.download(
+        reciter: reciter,
+        surah: _surah,
+        surahName: _surahName,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم تنزيل سورة $_surahName للاستماع دون إنترنت.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر تنزيل التلاوة. تحقق من الاتصال والمساحة المتاحة.')),
+      );
+    } finally {
+      if (mounted) setState(() => _downloading = false);
+    }
+  }
+
+  void _openDownloads() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AudioDownloadsPage()),
+    );
   }
 
   Future<void> _togglePlay(PlayerState state) async {
@@ -314,6 +351,22 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
                         : null,
                     icon: const Icon(Icons.repeat_one_rounded),
                   ),
+                  IconButton(
+                    tooltip: 'تنزيل السورة للاستماع دون إنترنت',
+                    onPressed: _downloading ? null : _downloadCurrentSurah,
+                    icon: _downloading
+                        ? const SizedBox(
+                            width: 20,
+                            height: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.download_for_offline_outlined),
+                  ),
+                  IconButton(
+                    tooltip: 'التلاوات المحمّلة',
+                    onPressed: _openDownloads,
+                    icon: const Icon(Icons.folder_open_outlined),
+                  ),
                   TextButton(
                     onPressed: _pickReciter,
                     child: const Text('تغيير القارئ'),
@@ -328,7 +381,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
               ),
               const SizedBox(height: 4),
               const Text(
-                'يتطلب تشغيل التلاوة اتصالًا بالإنترنت.',
+                'يمكن تشغيل السور المحمّلة دون إنترنت.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 12),
               ),
