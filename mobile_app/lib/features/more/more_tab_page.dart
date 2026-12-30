@@ -185,11 +185,6 @@ class MoreTabPage extends StatelessWidget {
     );
   }
 
-  void _showSoon(BuildContext context, String name) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name: قريبًا في المرحلة القادمة')),
-    );
-  }
 }
 
 class _Section extends StatelessWidget {
