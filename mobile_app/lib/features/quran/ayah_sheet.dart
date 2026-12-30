@@ -1,6 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'dart:async';
+import 'dart:convert';
 
+import 'package:http/http.dart' as http;
+import 'package:just_audio/just_audio.dart';
+
+import '../../core/audio/reciter_catalog.dart';
 import '../../core/quran/quran_repository.dart';
 import '../../core/quran/tafsir_repository.dart';
 import '../../core/saved/saved_store.dart';
@@ -260,6 +266,7 @@ class _AyahSheet extends StatelessWidget {
               title: const Text('نسخ الآية'),
               onTap: () => _copy(context),
             ),
+            _AyahPlaybackTile(ayah: ayah, surahName: surahName),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(Icons.menu_book_outlined, color: primary),
@@ -402,6 +409,175 @@ class _NoteEditorDialogState extends State<_NoteEditorDialog> {
           onPressed: _save,
           child: const Text('حفظ'),
         ),
+      ],
+    );
+  }
+}
+
+
+/// تشغيل الآية المحددة من ملف السورة، اعتمادًا على توقيت الآيات المنشور
+/// في واجهة MP3Quran. يتوقف التشغيل تلقائيًا عند نهاية الآية.
+class _AyahPlaybackTile extends StatefulWidget {
+  const _AyahPlaybackTile({required this.ayah, required this.surahName});
+
+  final Ayah ayah;
+  final String surahName;
+
+  @override
+  State<_AyahPlaybackTile> createState() => _AyahPlaybackTileState();
+}
+
+class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
+  final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<Duration>? _positionSubscription;
+  bool _loading = false;
+  bool _playing = false;
+  String? _error;
+  int? _startMs;
+  int? _endMs;
+
+  @override
+  void initState() {
+    super.initState();
+    _positionSubscription = _player.positionStream.listen((position) {
+      final end = _endMs;
+      if (end != null && position.inMilliseconds >= end && _player.playing) {
+        _player.pause();
+        if (mounted) setState(() => _playing = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    _player.dispose();
+    super.dispose();
+  }
+
+  Future<void> _togglePlayback() async {
+    if (_player.playing) {
+      await _player.pause();
+      if (mounted) setState(() => _playing = false);
+      return;
+    }
+
+    if (_startMs != null && _endMs != null) {
+      if (_player.position.inMilliseconds >= _endMs!) {
+        await _player.seek(Duration(milliseconds: _startMs!));
+      }
+      await _player.play();
+      if (mounted) setState(() => _playing = true);
+      return;
+    }
+
+    await _loadAndPlayAyah();
+  }
+
+  Future<void> _loadAndPlayAyah() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      await ReciterCatalog.restoreSelected();
+      final reciter = ReciterCatalog.selected.value;
+      if (reciter == null) {
+        throw StateError('اختر قارئًا من مكتبة القراء أولًا.');
+      }
+      if (!reciter.hasSurah(widget.ayah.surah)) {
+        throw StateError('السورة غير متاحة للقارئ المختار.');
+      }
+
+      final readId = int.tryParse(reciter.id.split('-').last);
+      if (readId == null) {
+        throw StateError('تعذر تحديد مصدر توقيت الآيات لهذا القارئ.');
+      }
+
+      final uri = Uri.https('mp3quran.net', '/api/v3/ayat_timing', {
+        'surah': widget.ayah.surah.toString(),
+        'read': readId.toString(),
+      });
+      final response = await http
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15));
+      if (response.statusCode != 200) {
+        throw StateError('لا تتوفر بيانات توقيت لهذه التلاوة حاليًا.');
+      }
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) {
+        throw StateError('صيغة توقيت الآيات غير متوقعة.');
+      }
+      Map<String, dynamic>? timing;
+      for (final row in decoded) {
+        if (row is Map<String, dynamic> &&
+            int.tryParse(row['ayah'].toString()) == widget.ayah.number) {
+          timing = row;
+          break;
+        }
+      }
+      if (timing == null) {
+        throw StateError('لا يتوفر توقيت صوتي لهذه الآية مع القارئ المختار.');
+      }
+
+      final start = int.tryParse(timing['start_time'].toString());
+      final end = int.tryParse(timing['end_time'].toString());
+      if (start == null || end == null || end <= start) {
+        throw StateError('بيانات توقيت الآية غير صالحة.');
+      }
+
+      await _player.setAudioSource(
+        AudioSource.uri(Uri.parse(reciter.surahUrl(widget.ayah.surah))),
+      );
+      await _player.seek(Duration(milliseconds: start));
+      _startMs = start;
+      _endMs = end;
+      await _player.play();
+      if (mounted) setState(() => _playing = true);
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is StateError
+          ? error.message
+          : 'تعذر تشغيل الآية. تحقق من اتصال الإنترنت وحاول مجددًا.';
+      setState(() => _error = message.toString());
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            _playing ? Icons.pause_circle_outline : Icons.volume_up_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          title: Text(_playing ? 'إيقاف تلاوة الآية' : 'استماع إلى الآية'),
+          subtitle: const Text('بالقارئ المختار، وتتوقف التلاوة عند نهاية الآية'),
+          trailing: _loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : null,
+          onTap: _loading ? null : _togglePlayback,
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.start,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
       ],
     );
   }
