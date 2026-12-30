@@ -20,6 +20,10 @@ void main() {
     expect(collection.evening, isNotEmpty);
     expect(collection.morning.length, 13);
     expect(collection.evening.length, 14);
+    expect(collection.afterPrayer.length, 6);
+    expect(collection.sleep.length, 1);
+    expect(collection.waking.length, 1);
+    expect(collection.afterPrayer[2].repeatCount, 33);
     expect(collection.morning.first.isQuran, isTrue);
     expect(collection.morning.first.quranRef, '112:1-4');
   });
