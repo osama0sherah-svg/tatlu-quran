@@ -330,5 +330,49 @@
       "narrator": null,
       "source": "القرآن الكريم - سورة الفرقان، الآية 74"
     }
+  ],
+  "tasbih": [
+    {
+      "text": "سُبْحَانَ اللَّهِ.",
+      "quranRef": null,
+      "narrator": null,
+      "source": "ذكر مطلق من التسبيح",
+      "isOpenCounter": true
+    },
+    {
+      "text": "الْحَمْدُ لِلَّهِ.",
+      "quranRef": null,
+      "narrator": null,
+      "source": "ذكر مطلق من الحمد",
+      "isOpenCounter": true
+    },
+    {
+      "text": "اللَّهُ أَكْبَرُ.",
+      "quranRef": null,
+      "narrator": null,
+      "source": "ذكر مطلق من التكبير",
+      "isOpenCounter": true
+    },
+    {
+      "text": "لَا إِلَهَ إِلَّا اللَّهُ.",
+      "quranRef": null,
+      "narrator": null,
+      "source": "ذكر التوحيد",
+      "isOpenCounter": true
+    },
+    {
+      "text": "أَسْتَغْفِرُ اللَّهَ وَأَتُوبُ إِلَيْهِ.",
+      "quranRef": null,
+      "narrator": null,
+      "source": "صيغة استغفار",
+      "isOpenCounter": true
+    },
+    {
+      "text": "اللَّهُمَّ صَلِّ وَسَلِّمْ عَلَى نَبِيِّنَا مُحَمَّدٍ.",
+      "quranRef": null,
+      "narrator": null,
+      "source": "صيغة مختصرة للصلاة على النبي ﷺ",
+      "isOpenCounter": true
+    }
   ]
 }
