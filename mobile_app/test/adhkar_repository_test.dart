@@ -31,6 +31,10 @@ void main() {
     expect(collection.mosqueExit.length, 1);
     expect(collection.food.length, 3);
     expect(collection.wudu.length, 1);
+    expect(collection.toiletEntry.length, 1);
+    expect(collection.toiletExit.length, 1);
+    expect(collection.toiletEntry.single.source, contains('142'));
+    expect(collection.toiletExit.single.text, 'غُفْرَانَكَ.');
     expect(collection.quranDuas.length, 5);
     expect(collection.tasbih.length, 6);
     expect(collection.tasbih.every((item) => item.isOpenCounter), isTrue);
