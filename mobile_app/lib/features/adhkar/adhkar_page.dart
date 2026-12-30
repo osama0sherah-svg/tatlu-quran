@@ -191,7 +191,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
               _sectionChip(_AdhkarSection.waking, 'الاستيقاظ', Icons.wb_twilight_outlined),
               _sectionChip(_AdhkarSection.homeEntry, 'دخول المنزل', Icons.login),
               _sectionChip(_AdhkarSection.homeExit, 'الخروج من المنزل', Icons.logout),
-              _sectionChip(_AdhkarSection.mosqueEntry, 'دخول المسجد', Icons.mosque_outlined),
+              _sectionChip(_AdhkarSection.mosqueEntry, 'دخول المسجد', Icons.account_balance_outlined),
               _sectionChip(_AdhkarSection.mosqueExit, 'الخروج من المسجد', Icons.door_front_door_outlined),
               _sectionChip(_AdhkarSection.food, 'الطعام', Icons.restaurant_outlined),
               _sectionChip(_AdhkarSection.wudu, 'الوضوء', Icons.water_drop_outlined),
