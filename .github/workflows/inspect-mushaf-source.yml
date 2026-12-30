@@ -2,6 +2,10 @@ name: Inspect Official Mushaf Source
 
 on:
   workflow_dispatch:
+  push:
+    branches: [fix/quran-data-validation]
+    paths:
+      - '.github/workflows/inspect-mushaf-source.yml'
   pull_request:
     branches: [main]
     paths:
