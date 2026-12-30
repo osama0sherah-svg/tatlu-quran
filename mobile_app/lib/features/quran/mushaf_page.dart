@@ -211,12 +211,17 @@ class _MushafPageState extends State<MushafPage> {
   bool _hasCompleteHotspots(int pageNumber, MushafPageAsset pageAsset) {
     final ayahs = _repository.ayahsOfPage(pageNumber);
     if (ayahs.isEmpty || pageAsset.hotspots.isEmpty) return false;
-    final mapped = pageAsset.hotspots
-        .map((item) => item.surah.toString() + ':' + item.ayah.toString())
+    final expected = ayahs
+        .map((ayah) => ayah.surah.toString() + ':' + ayah.number.toString())
         .toSet();
-    return ayahs.every((ayah) => mapped.contains(
-          ayah.surah.toString() + ':' + ayah.number.toString(),
-        ));
+    final mappedList = pageAsset.hotspots
+        .map((item) => item.surah.toString() + ':' + item.ayah.toString())
+        .toList(growable: false);
+    final mapped = mappedList.toSet();
+    // نرفض النقاط المكررة أو الزائدة، وليس فقط الخرائط الناقصة.
+    return mapped.length == mappedList.length &&
+        mapped.length == expected.length &&
+        mapped.containsAll(expected);
   }
 
   Widget _buildPage(int pageNumber, bool isDark) {
