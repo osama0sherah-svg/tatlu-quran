@@ -1,0 +1,171 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../quran/last_reading_store.dart';
+import '../saved/saved_store.dart';
+import '../storage/local_store.dart';
+import '../theme/app_theme.dart';
+
+class CloudSyncResult {
+  const CloudSyncResult({
+    required this.bookmarks,
+    required this.favorites,
+    required this.notes,
+    required this.page,
+  });
+
+  final int bookmarks;
+  final int favorites;
+  final int notes;
+  final int page;
+}
+
+/// مزامنة دمجية: تجمع المحفوظات من هذا الجهاز والحساب دون حذف بيانات جهاز آخر.
+class CloudSyncService {
+  CloudSyncService._();
+
+  static Future<CloudSyncResult> syncNow() async {
+    final client = Supabase.instance.client;
+    final user = client.auth.currentUser;
+    if (user == null) throw StateError('سجّل الدخول أولًا.');
+    final userId = user.id;
+
+    final remoteBookmarks = await client
+        .from('bookmarks')
+        .select('page')
+        .eq('user_id', userId);
+
+    final remoteFavorites = await client
+        .from('favorites')
+        .select('surah,ayah,page,surah_name,text')
+        .eq('user_id', userId);
+
+    final remoteNotes = await client
+        .from('notes')
+        .select('local_id,title,body,surah,ayah,updated_at')
+        .eq('user_id', userId);
+
+    final cloudBookmarkPages = remoteBookmarks
+        .map<int>((row) => (row['page'] as num).toInt())
+        .toList();
+
+    final cloudFavoriteItems = remoteFavorites.map<SavedAyah>((row) {
+      return SavedAyah(
+        surah: (row['surah'] as num).toInt(),
+        number: (row['ayah'] as num).toInt(),
+        page: (row['page'] as num).toInt(),
+        surahName: row['surah_name'] as String? ?? '',
+        text: row['text'] as String? ?? '',
+      );
+    }).toList();
+
+    final cloudNoteItems = <AyahNote>[];
+    for (final row in remoteNotes) {
+      final localId = int.tryParse(row['local_id']?.toString() ?? '');
+      if (localId == null) continue;
+      cloudNoteItems.add(AyahNote(
+        id: localId,
+        title: row['title'] as String? ?? '',
+        body: row['body'] as String? ?? '',
+        updatedAt: DateTime.tryParse(row['updated_at']?.toString() ?? '') ??
+            DateTime.fromMillisecondsSinceEpoch(0),
+        surah: row['surah'] is num ? (row['surah'] as num).toInt() : null,
+        number: row['ayah'] is num ? (row['ayah'] as num).toInt() : null,
+      ));
+    }
+
+    SavedStore.mergeCloudData(
+      cloudBookmarks: cloudBookmarkPages,
+      cloudFavorites: cloudFavoriteItems,
+      cloudNotes: cloudNoteItems,
+    );
+
+    final bookmarkRows = SavedStore.bookmarks.value
+        .map((page) => {'user_id': userId, 'page': page})
+        .toList();
+    if (bookmarkRows.isNotEmpty) {
+      await client.from('bookmarks').upsert(
+            bookmarkRows,
+            onConflict: 'user_id,page',
+          );
+    }
+
+    final favoriteRows = SavedStore.favorites.value
+        .map((ayah) => {
+              'user_id': userId,
+              'surah': ayah.surah,
+              'ayah': ayah.number,
+              'page': ayah.page,
+              'surah_name': ayah.surahName,
+              'text': ayah.text,
+            })
+        .toList();
+    if (favoriteRows.isNotEmpty) {
+      await client.from('favorites').upsert(
+            favoriteRows,
+            onConflict: 'user_id,surah,ayah',
+          );
+    }
+
+    final noteRows = SavedStore.notes.value
+        .map((note) => {
+              'user_id': userId,
+              'local_id': note.id.toString(),
+              'surah': note.surah,
+              'ayah': note.number,
+              'title': note.title,
+              'body': note.body,
+              'updated_at': note.updatedAt.toUtc().toIso8601String(),
+            })
+        .toList();
+    if (noteRows.isNotEmpty) {
+      await client.from('notes').upsert(
+            noteRows,
+            onConflict: 'user_id,local_id',
+          );
+    }
+
+    final remoteProgress = await client
+        .from('reading_progress')
+        .select('page,updated_at')
+        .eq('user_id', userId)
+        .maybeSingle();
+
+    var page = LastReadingStore.page;
+    final localUpdated = LastReadingStore.lastUpdatedAt;
+    if (remoteProgress != null) {
+      final remoteUpdated = DateTime.tryParse(
+            remoteProgress['updated_at']?.toString() ?? '',
+          ) ??
+          DateTime.fromMillisecondsSinceEpoch(0);
+      if (remoteUpdated.isAfter(localUpdated)) {
+        page = (remoteProgress['page'] as num).toInt().clamp(1, 604).toInt();
+        await LastReadingStore.savePage(page);
+      }
+    }
+
+    await client.from('reading_progress').upsert({
+      'user_id': userId,
+      'page': page,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id');
+
+    final theme = switch (themeModeNotifier.value) {
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+      ThemeMode.light => 'light',
+    };
+    await client.from('user_settings').upsert({
+      'user_id': userId,
+      'theme': theme,
+      'quran_font_size': LastReadingStore.fontSize.round(),
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, onConflict: 'user_id');
+
+    return CloudSyncResult(
+      bookmarks: SavedStore.bookmarks.value.length,
+      favorites: SavedStore.favorites.value.length,
+      notes: SavedStore.notes.value.length,
+      page: page,
+    );
+  }
+}
