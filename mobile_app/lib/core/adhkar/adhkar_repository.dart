@@ -68,6 +68,7 @@ class AdhkarCollection {
     this.mosqueExit = const [],
     this.food = const [],
     this.wudu = const [],
+    this.quranDuas = const [],
   });
 
   final String name;
@@ -82,6 +83,7 @@ class AdhkarCollection {
   final List<AdhkarItem> mosqueExit;
   final List<AdhkarItem> food;
   final List<AdhkarItem> wudu;
+  final List<AdhkarItem> quranDuas;
 
   factory AdhkarCollection.fromJson(Map<String, dynamic> json) {
     List<AdhkarItem> parse(String key) {
@@ -106,6 +108,7 @@ class AdhkarCollection {
       mosqueExit: parse('mosqueExit'),
       food: parse('food'),
       wudu: parse('wudu'),
+      quranDuas: parse('quranDuas'),
     );
   }
 }
