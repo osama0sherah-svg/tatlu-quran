@@ -56,7 +56,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   Future<void> _pickReciter() async {
     final picked = await Navigator.push<Reciter>(
       context,
-      MaterialPageRoute(builder: (_) => const RecitersPage()),
+      MaterialPageRoute(builder: (_) => RecitersPage(surah: widget.surah)),
     );
     if (picked == null) return;
 
