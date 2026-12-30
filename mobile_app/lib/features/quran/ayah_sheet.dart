@@ -504,6 +504,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
   Future<void> _chooseAyahRange() async {
     final repository = QuranRepository();
     await repository.loadAyahs();
+    if (!mounted) return;
     final totalAyahs = repository.ayahsOfSurah(widget.ayah.surah).length;
     final controller = TextEditingController(
       text: widget.ayah.number.toString(),
