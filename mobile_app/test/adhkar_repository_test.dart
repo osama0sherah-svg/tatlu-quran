@@ -23,6 +23,13 @@ void main() {
     expect(collection.afterPrayer.length, 6);
     expect(collection.sleep.length, 1);
     expect(collection.waking.length, 1);
+    expect(collection.homeEntry.length, 1);
+    expect(collection.homeExit.length, 1);
+    expect(collection.mosqueEntry.length, 1);
+    expect(collection.mosqueExit.length, 1);
+    expect(collection.food.length, 3);
+    expect(collection.wudu.length, 1);
+    expect(collection.mosqueEntry.single.source, contains('713'));
     expect(collection.afterPrayer[2].repeatCount, 33);
     expect(collection.morning.first.isQuran, isTrue);
     expect(collection.morning.first.quranRef, '112:1-4');
