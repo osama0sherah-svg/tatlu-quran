@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:just_audio_background/just_audio_background.dart';
 
 import 'core/saved/saved_store.dart';
 import 'core/storage/local_store.dart';
@@ -7,6 +8,12 @@ import 'features/splash/splash_page.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await JustAudioBackground.init(
+    androidNotificationChannelId: 'com.tatlu.tatlu_quran.audio',
+    androidNotificationChannelName: 'تلاوات القرآن الكريم',
+    androidNotificationChannelDescription: 'تشغيل تلاوات القرآن الكريم والتحكم بها',
+    androidNotificationOngoing: true,
+  );
   await LocalStore.init();
   await SavedStore.load();
   loadSavedThemeMode();
