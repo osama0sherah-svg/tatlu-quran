@@ -33,9 +33,6 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   void _loadProgress(AdhkarCollection collection) {
-    for (var i = 0; i < collection.morning.length; i++) {
-      _progress['morning:$i'] = AdhkarProgressStore.get('morning', i);
-    }
     for (final section in _AdhkarSection.values) {
       final items = _itemsForSection(collection, section);
       for (var i = 0; i < items.length; i++) {
@@ -171,7 +168,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
             children: [
               _sectionChip(_AdhkarSection.morning, 'الصباح', Icons.wb_sunny_outlined),
               _sectionChip(_AdhkarSection.evening, 'المساء', Icons.nightlight_outlined),
-              _sectionChip(_AdhkarSection.afterPrayer, 'بعد الصلاة', Icons.mosque_outlined),
+              _sectionChip(_AdhkarSection.afterPrayer, 'بعد الصلاة', Icons.self_improvement_outlined),
               _sectionChip(_AdhkarSection.sleep, 'النوم', Icons.bedtime_outlined),
               _sectionChip(_AdhkarSection.waking, 'الاستيقاظ', Icons.wb_twilight_outlined),
             ],
