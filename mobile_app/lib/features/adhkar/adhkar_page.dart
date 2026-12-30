@@ -56,7 +56,6 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.wudu: return collection.wudu;
       case _AdhkarSection.quranDuas: return collection.quranDuas;
       case _AdhkarSection.tasbih: return collection.tasbih;
-      case _AdhkarSection.tasbih: return collection.tasbih;
     }
   }
 
@@ -74,6 +73,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.food: return collection.food;
       case _AdhkarSection.wudu: return collection.wudu;
       case _AdhkarSection.quranDuas: return collection.quranDuas;
+      case _AdhkarSection.tasbih: return collection.tasbih;
     }
   }
 
