@@ -141,7 +141,7 @@ class AudioDownloadStore {
     final directory = await _directory();
     final safeId = reciter.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
     final file = File(
-      '${directory.path}/${safeId}_${surah.toString().padLeft(3, '0')}.mp3',
+      "${directory.path}/${safeId}_${surah.toString().padLeft(3, '0')}.mp3",
     );
     await file.writeAsBytes(response.bodyBytes, flush: true);
 
