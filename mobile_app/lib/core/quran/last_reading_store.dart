@@ -9,7 +9,7 @@ class LastReadingStore {
 
   static int get page {
     final saved = LocalStore.getInt(_key) ?? 1;
-    return saved.clamp(1, totalPages);
+    return saved.clamp(1, totalPages).toInt();
   }
 
   static Future<void> savePage(int value) {
