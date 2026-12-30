@@ -1,8 +1,8 @@
+import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../quran/last_reading_store.dart';
 import '../saved/saved_store.dart';
-import '../storage/local_store.dart';
 import '../theme/app_theme.dart';
 
 class CloudSyncResult {
