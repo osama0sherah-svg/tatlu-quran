@@ -11,7 +11,7 @@ class AdhkarPage extends StatefulWidget {
   State<AdhkarPage> createState() => _AdhkarPageState();
 }
 
-enum _AdhkarSection { morning, evening, afterPrayer, sleep, waking, homeEntry, homeExit, mosqueEntry, mosqueExit, food, wudu, quranDuas }
+enum _AdhkarSection { morning, evening, afterPrayer, sleep, waking, homeEntry, homeExit, mosqueEntry, mosqueExit, food, wudu, quranDuas, tasbih }
 
 class _AdhkarPageState extends State<AdhkarPage> {
   final QuranRepository _quran = QuranRepository();
@@ -55,6 +55,8 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.food: return collection.food;
       case _AdhkarSection.wudu: return collection.wudu;
       case _AdhkarSection.quranDuas: return collection.quranDuas;
+      case _AdhkarSection.tasbih: return collection.tasbih;
+      case _AdhkarSection.tasbih: return collection.tasbih;
     }
   }
 
@@ -91,13 +93,16 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.food: return 'أذكار الطعام';
       case _AdhkarSection.wudu: return 'ذكر الوضوء';
       case _AdhkarSection.quranDuas: return 'أدعية من القرآن الكريم';
+      case _AdhkarSection.tasbih: return 'التسبيح والاستغفار والصلاة على النبي ﷺ';
     }
   }
 
   int _count(int index) => _progress['$_sectionKey:$index'] ?? 0;
 
   Future<void> _increment(int index, AdhkarItem item) async {
-    final next = (_count(index) + 1).clamp(0, item.repeatCount).toInt();
+    final next = item.isOpenCounter
+        ? (_count(index) + 1).clamp(0, 2147483647).toInt()
+        : (_count(index) + 1).clamp(0, item.repeatCount).toInt();
     if (next == _count(index)) return;
     setState(() => _progress['$_sectionKey:$index'] = next);
     await AdhkarProgressStore.set(_sectionKey, index, next);
@@ -165,9 +170,15 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
   Widget _buildPage(_LoadedAdhkar loaded) {
     final items = _items(loaded.collection);
-    final completed = List.generate(items.length, (index) =>
-        _count(index) >= items[index].repeatCount).where((value) => value).length;
-    final progress = items.isEmpty ? 0.0 : completed / items.length;
+    final fixedItems = items.where((item) => !item.isOpenCounter).toList();
+    final completed = fixedItems.where((item) {
+      final index = items.indexOf(item);
+      return _count(index) >= item.repeatCount;
+    }).length;
+    final progress = fixedItems.isEmpty ? 0.0 : completed / fixedItems.length;
+    final totalOpenCount = items.asMap().entries
+        .where((entry) => entry.value.isOpenCounter)
+        .fold<int>(0, (sum, entry) => sum + _count(entry.key));
 
     return Scaffold(
       appBar: AppBar(
@@ -199,6 +210,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
               _sectionChip(_AdhkarSection.food, 'الطعام', Icons.restaurant_outlined),
               _sectionChip(_AdhkarSection.wudu, 'الوضوء', Icons.water_drop_outlined),
               _sectionChip(_AdhkarSection.quranDuas, 'أدعية قرآنية', Icons.menu_book_outlined),
+              _sectionChip(_AdhkarSection.tasbih, 'التسبيح والذكر', Icons.fingerprint_outlined),
             ],
           ),
           const SizedBox(height: 16),
@@ -213,9 +225,13 @@ class _AdhkarPageState extends State<AdhkarPage> {
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 6),
-                  Text('أتممت $completed من ${items.length} ذكر'),
-                  const SizedBox(height: 10),
-                  LinearProgressIndicator(value: progress),
+                  if (fixedItems.isNotEmpty) ...[
+                    Text('أتممت $completed من ${fixedItems.length} ذكر'),
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(value: progress),
+                  ],
+                  if (items.any((item) => item.isOpenCounter))
+                    Text('إجمالي مرات الذكر المسجلة: $totalOpenCount'),
                 ],
               ),
             ),
@@ -240,8 +256,10 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Widget _buildItem(AdhkarItem item, QuranRepository quran, int index) {
-    final count = _count(index).clamp(0, item.repeatCount).toInt();
-    final done = count >= item.repeatCount;
+    final count = item.isOpenCounter
+        ? _count(index)
+        : _count(index).clamp(0, item.repeatCount).toInt();
+    final done = !item.isOpenCounter && count >= item.repeatCount;
     final text = item.resolveText(quran);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -282,14 +300,14 @@ class _AdhkarPageState extends State<AdhkarPage> {
               children: [
                 Expanded(
                   child: Text(
-                    'التكرار: $count / ${item.repeatCount}',
+                    item.isOpenCounter ? 'العدد: $count' : 'التكرار: $count / ${item.repeatCount}',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 FilledButton.icon(
                   onPressed: done ? null : () => _increment(index, item),
                   icon: Icon(done ? Icons.check : Icons.add),
-                  label: Text(done ? 'اكتمل' : 'تسجيل التكرار'),
+                  label: Text(done ? 'اكتمل' : item.isOpenCounter ? 'سبّح +1' : 'تسجيل التكرار'),
                 ),
               ],
             ),
