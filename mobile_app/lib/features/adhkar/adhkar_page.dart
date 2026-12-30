@@ -11,7 +11,7 @@ class AdhkarPage extends StatefulWidget {
   State<AdhkarPage> createState() => _AdhkarPageState();
 }
 
-enum _AdhkarSection { morning, evening, afterPrayer, sleep, waking, homeEntry, homeExit, mosqueEntry, mosqueExit, food, wudu }
+enum _AdhkarSection { morning, evening, afterPrayer, sleep, waking, homeEntry, homeExit, mosqueEntry, mosqueExit, food, wudu, quranDuas }
 
 class _AdhkarPageState extends State<AdhkarPage> {
   final QuranRepository _quran = QuranRepository();
@@ -54,6 +54,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.mosqueExit: return collection.mosqueExit;
       case _AdhkarSection.food: return collection.food;
       case _AdhkarSection.wudu: return collection.wudu;
+      case _AdhkarSection.quranDuas: return collection.quranDuas;
     }
   }
 
@@ -70,6 +71,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.mosqueExit: return collection.mosqueExit;
       case _AdhkarSection.food: return collection.food;
       case _AdhkarSection.wudu: return collection.wudu;
+      case _AdhkarSection.quranDuas: return collection.quranDuas;
     }
   }
 
@@ -88,6 +90,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
       case _AdhkarSection.mosqueExit: return 'الخروج من المسجد';
       case _AdhkarSection.food: return 'أذكار الطعام';
       case _AdhkarSection.wudu: return 'ذكر الوضوء';
+      case _AdhkarSection.quranDuas: return 'أدعية من القرآن الكريم';
     }
   }
 
@@ -195,6 +198,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
               _sectionChip(_AdhkarSection.mosqueExit, 'الخروج من المسجد', Icons.door_front_door_outlined),
               _sectionChip(_AdhkarSection.food, 'الطعام', Icons.restaurant_outlined),
               _sectionChip(_AdhkarSection.wudu, 'الوضوء', Icons.water_drop_outlined),
+              _sectionChip(_AdhkarSection.quranDuas, 'أدعية قرآنية', Icons.menu_book_outlined),
             ],
           ),
           const SizedBox(height: 16),
