@@ -48,6 +48,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     super.initState();
     final start = _clampPage(widget.initialPage ?? LastReadingStore.page);
     _currentPage = start;
+    _fontSize = LastReadingStore.fontSize;
     unawaited(LastReadingStore.savePage(start));
     _pageController = PageController(initialPage: start - 1);
     _loading = _load();
@@ -200,6 +201,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         _fontSize = next;
       }
     });
+    unawaited(LastReadingStore.saveFontSize(_fontSize));
   }
 
   // ---------- بناء الصفحة ----------
