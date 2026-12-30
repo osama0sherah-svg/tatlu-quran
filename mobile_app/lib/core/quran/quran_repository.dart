@@ -54,6 +54,13 @@ class QuranRepository {
 
   List<Ayah> ayahsOfSurah(int surah) => _bySurah[surah] ?? const [];
 
+  Ayah? ayahByReference(int surah, int number) {
+    for (final ayah in ayahsOfSurah(surah)) {
+      if (ayah.number == number) return ayah;
+    }
+    return null;
+  }
+
   Future<List<Ayah>> _load() async {
     try {
       final textContent = await rootBundle.loadString(textAssetPath);
