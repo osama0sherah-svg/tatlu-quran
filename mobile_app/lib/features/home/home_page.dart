@@ -10,6 +10,7 @@ import '../reciters/reciters_page.dart';
 import '../saved/saved_tab_page.dart';
 import '../search/search_page.dart';
 import '../tasbih/tasbih_page.dart';
+import '../tafsir/tafsir_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -70,6 +71,9 @@ class _HomePageState extends State<HomePage> {
         return;
       case 'البحث':
         _openSearch();
+        return;
+      case 'التفسير':
+        _push(const TafsirPage());
         return;
       case 'التسبيح':
         _push(const TasbihPage());
