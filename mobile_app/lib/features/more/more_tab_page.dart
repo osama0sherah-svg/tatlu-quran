@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../account/account_page.dart';
+import 'announcements_page.dart';
 import '../khatma/daily_reminder_page.dart';
 import '../audio/audio_downloads_page.dart';
 import '../settings/settings_page.dart';
@@ -122,6 +123,33 @@ class MoreTabPage extends StatelessWidget {
                 Navigator.of(context).push(
                   MaterialPageRoute<void>(
                     builder: (_) => const DailyReminderPage(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'إعلانات تَتْلُو',
+          subtitle: 'آخر التنبيهات والإعلانات داخل التطبيق',
+          icon: Icons.campaign_outlined,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'إعلانات التطبيق',
+              subtitle: 'عرض الرسائل المنشورة من الإدارة',
+              icon: Icons.notifications_none_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AnnouncementsPage(),
                   ),
                 );
               },
