@@ -129,7 +129,7 @@ class _MushafPageState extends State<MushafPage> {
       if (ayah.surah != previousSurah && ayah.number == 1) {
         if (spans.isNotEmpty) spans.add(const TextSpan(text: '\n'));
         spans.add(TextSpan(
-          text: '\n\${_surahName(ayah.surah)}\n',
+          text: '\n${_surahName(ayah.surah)}\n',
           style: TextStyle(
             fontFamily: kAppFontFamily,
             fontSize: 17,
@@ -140,7 +140,7 @@ class _MushafPageState extends State<MushafPage> {
         previousSurah = ayah.surah;
       }
       spans.add(TextSpan(
-        text: '\${ayah.text} ﴿\${_arabicNumber(ayah.number)}﴾  ',
+        text: '${ayah.text} ﴿${_arabicNumber(ayah.number)}﴾  ',
         recognizer: _recognizer(ayah),
       ));
     }
@@ -168,7 +168,7 @@ class _MushafPageState extends State<MushafPage> {
               Row(children: [
                 Text('صفحة $pageNumber'),
                 const Spacer(),
-                Text('صفحة \${_arabicNumber(pageNumber)}',
+                Text('صفحة ${_arabicNumber(pageNumber)}',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
@@ -213,7 +213,7 @@ class _MushafPageState extends State<MushafPage> {
         if (snapshot.hasError) {
           return Scaffold(
             appBar: AppBar(title: const Text('المصحف')),
-            body: Center(child: Text('تعذر تحميل صفحات المصحف: \${snapshot.error}')),
+            body: Center(child: Text('تعذر تحميل صفحات المصحف: ${snapshot.error}')),
           );
         }
         if (snapshot.connectionState != ConnectionState.done) {
