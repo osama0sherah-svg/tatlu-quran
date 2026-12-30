@@ -15,6 +15,24 @@ class RecitersPage extends StatefulWidget {
 
 class _RecitersPageState extends State<RecitersPage> {
   late Future<List<Reciter>> _loading;
+  final TextEditingController _searchController = TextEditingController();
+  bool _searching = false;
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  String _normalize(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp('[ً-ٰ]'), '')
+        .replaceAll(RegExp('[أإآ]'), 'ا')
+        .replaceAll('ى', 'ي')
+        .trim();
+  }
 
   @override
   void initState() {
@@ -31,8 +49,30 @@ class _RecitersPageState extends State<RecitersPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('مكتبة القراء'),
+        title: _searching
+            ? TextField(
+                controller: _searchController,
+                autofocus: true,
+                textInputAction: TextInputAction.search,
+                decoration: const InputDecoration(
+                  hintText: 'ابحث باسم القارئ...',
+                  border: InputBorder.none,
+                ),
+                onChanged: (value) => setState(() => _query = value),
+              )
+            : const Text('مكتبة القراء'),
         actions: [
+          IconButton(
+            tooltip: _searching ? 'إغلاق البحث' : 'البحث عن قارئ',
+            onPressed: () {
+              setState(() {
+                _searching = !_searching;
+                _query = '';
+                _searchController.clear();
+              });
+            },
+            icon: Icon(_searching ? Icons.close : Icons.search),
+          ),
           IconButton(
             tooltip: 'تحديث قائمة القراء',
             onPressed: _refresh,
@@ -54,12 +94,21 @@ class _RecitersPageState extends State<RecitersPage> {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          final reciters = snapshot.data ?? const <Reciter>[];
+          final allReciters = snapshot.data ?? const <Reciter>[];
+          final query = _normalize(_query);
+          final reciters = query.isEmpty
+              ? allReciters
+              : allReciters.where((reciter) {
+                  return _normalize(reciter.name).contains(query) ||
+                      _normalize(reciter.rewayah).contains(query);
+                }).toList(growable: false);
           if (reciters.isEmpty) {
             return _message(
-              widget.surah == null
-                  ? 'لا توجد قائمة قراء محفوظة بعد. اتصل بالإنترنت لتحديث القائمة.'
-                  : 'لا تتوفر تلاوات لهذه السورة في القائمة الحالية.',
+              query.isNotEmpty
+                  ? 'لا توجد نتائج مطابقة لاسم القارئ.'
+                  : widget.surah == null
+                      ? 'لا توجد قائمة قراء محفوظة بعد. اتصل بالإنترنت لتحديث القائمة.'
+                      : 'لا تتوفر تلاوات لهذه السورة في القائمة الحالية.',
               action: _refresh,
             );
           }
