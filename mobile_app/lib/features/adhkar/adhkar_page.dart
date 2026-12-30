@@ -55,10 +55,11 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
   int _count(int index) => _progress['$_sectionKey:$index'] ?? 0;
 
-  Future<void> _markDone(int index) async {
-    if (_count(index) >= 1) return;
-    setState(() => _progress['$_sectionKey:$index'] = 1);
-    await AdhkarProgressStore.set(_sectionKey, index, 1);
+  Future<void> _increment(int index, AdhkarItem item) async {
+    final next = (_count(index) + 1).clamp(0, item.repeatCount);
+    if (next == _count(index)) return;
+    setState(() => _progress['$_sectionKey:$index'] = next);
+    await AdhkarProgressStore.set(_sectionKey, index, next);
   }
 
   Future<void> _resetProgress() async {
@@ -123,8 +124,8 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
   Widget _buildPage(_LoadedAdhkar loaded) {
     final items = _items(loaded.collection);
-    final completed =
-        List.generate(items.length, _count).where((value) => value > 0).length;
+    final completed = List.generate(items.length, (index) =>
+        _count(index) >= items[index].repeatCount).where((value) => value).length;
     final progress = items.isEmpty ? 0.0 : completed / items.length;
 
     return Scaffold(
@@ -189,7 +190,8 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Widget _buildItem(AdhkarItem item, QuranRepository quran, int index) {
-    final done = _count(index) > 0;
+    final count = _count(index).clamp(0, item.repeatCount);
+    final done = count >= item.repeatCount;
     final text = item.resolveText(quran);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -226,10 +228,20 @@ class _AdhkarPageState extends State<AdhkarPage> {
                 ),
             ],
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: done ? null : () => _markDone(index),
-              icon: Icon(done ? Icons.check : Icons.done_all),
-              label: Text(done ? 'تم الذكر' : 'تم الذكر'),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'التكرار: $count / ${item.repeatCount}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: done ? null : () => _increment(index, item),
+                  icon: Icon(done ? Icons.check : Icons.add),
+                  label: Text(done ? 'اكتمل' : 'تسجيل التكرار'),
+                ),
+              ],
             ),
           ],
         ),
