@@ -17,10 +17,10 @@ class LastReadingStore {
       (LocalStore.getInt(_fontSizeKey) ?? 22).clamp(16, 34).toDouble();
 
   static Future<void> saveFontSize(double value) async {
-    await LocalStore.setInt(_fontSizeKey, value.round().clamp(16, 34));
+    await LocalStore.setInt(_fontSizeKey, value.round().clamp(16, 34).toInt());
   }
 
   static Future<void> savePage(int value) async {
-    await LocalStore.setInt(_key, value.clamp(1, totalPages));
+    await LocalStore.setInt(_key, value.clamp(1, totalPages).toInt());
   }
 }
