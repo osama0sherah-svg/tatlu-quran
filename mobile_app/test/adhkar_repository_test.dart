@@ -11,6 +11,8 @@ void main() {
 
     expect(repeated.repeatCount, 3);
     expect(single.repeatCount, 1);
+    final open = AdhkarItem.fromJson({'text': 'سبحان الله', 'isOpenCounter': true});
+    expect(open.isOpenCounter, isTrue);
   });
 
   test('loads morning and evening adhkar from the bundled asset', () async {
@@ -30,6 +32,8 @@ void main() {
     expect(collection.food.length, 3);
     expect(collection.wudu.length, 1);
     expect(collection.quranDuas.length, 5);
+    expect(collection.tasbih.length, 6);
+    expect(collection.tasbih.every((item) => item.isOpenCounter), isTrue);
     expect(collection.quranDuas.first.isQuran, isTrue);
     expect(collection.quranDuas.first.quranRef, '2:201');
     expect(collection.mosqueEntry.single.source, contains('713'));
