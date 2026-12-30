@@ -26,23 +26,29 @@ jobs:
       - name: Install vector renderer
         run: |
           sudo apt-get update
-          sudo apt-get install -y inkscape ghostscript imagemagick
-      - name: Inspect source format and render with two engines
+          sudo apt-get install -y inkscape ghostscript imagemagick poppler-utils
+      - name: Diagnose source and attempt both renderers
         shell: bash
         run: |
-          set -euo pipefail
+          set -u
           SOURCE="mushaf-source/1441-mushaf-hafs-ai/001___Hafs39__DM.ai"
           mkdir -p preview
           file "$SOURCE" | tee preview/source-file-type.txt
-          head -c 32 "$SOURCE" | xxd | tee preview/source-header.txt
-          inkscape "$SOURCE" --export-type=png --export-filename=preview/inkscape-page-001.png --export-width=1600
-          gs -dSAFER -dBATCH -dNOPAUSE -sDEVICE=png16m -r150 -sOutputFile=preview/ghostscript-page-001.png "$SOURCE"
-          file preview/*.png | tee preview/rendered-file-types.txt
-          identify preview/*.png | tee preview/rendered-image-info.txt
-      - name: Upload comparison previews
+          head -c 64 "$SOURCE" | xxd | tee preview/source-header.txt
+          grep -a -m 3 -E '%PDF|%!PS|AIPrivateData|Adobe Illustrator' "$SOURCE" > preview/source-signatures.txt || true
+          (pdfinfo "$SOURCE" > preview/pdfinfo.txt 2>&1) || true
+          (inkscape "$SOURCE" --export-type=png --export-filename=preview/inkscape-page-001.png --export-width=1600 > preview/inkscape.log 2>&1)
+          echo "inkscape_exit=$?" >> preview/render-status.txt
+          (gs -dSAFER -dBATCH -dNOPAUSE -dEPSCrop -sDEVICE=png16m -r150 -sOutputFile=preview/ghostscript-page-001.png "$SOURCE" > preview/ghostscript.log 2>&1)
+          echo "ghostscript_exit=$?" >> preview/render-status.txt
+          file preview/*.png > preview/rendered-file-types.txt 2>&1 || true
+          identify preview/*.png > preview/rendered-image-info.txt 2>&1 || true
+          ls -lah preview > preview/file-list.txt
+      - name: Upload diagnostics and any previews
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: official-mushaf-render-engine-comparison
+          name: official-mushaf-render-diagnostics
           path: preview/
-          if-no-files-found: error
+          if-no-files-found: warn
           retention-days: 14
