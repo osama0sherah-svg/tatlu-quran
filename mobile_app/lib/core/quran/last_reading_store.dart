@@ -12,7 +12,7 @@ class LastReadingStore {
     return saved.clamp(1, totalPages).toInt();
   }
 
-  static Future<void> savePage(int value) {
-    return LocalStore.setInt(_key, value.clamp(1, totalPages));
+  static Future<void> savePage(int value) async {
+    await LocalStore.setInt(_key, value.clamp(1, totalPages));
   }
 }
