@@ -60,7 +60,141 @@ class MushafPageAsset {
         "assets/mushaf/pages/page_${page.toString().padLeft(3, '0')}.webp";
     if (page < 1 || page > 604 ||
         image is! String ||
-        !RegExp(r'^assets/mushaf/pages/page_\d{3}\.webp).hasMatch(image) ||
+        !RegExp(r'^assets/mushaf/pages/page_\d{3}\.webp
+        image != expectedImage ||
+        rawHotspots is! List) {
+      throw const FormatException('بيانات صفحة المصحف غير صالحة');
+    }
+    return MushafPageAsset(
+      page: page,
+      image: image,
+      hotspots: rawHotspots
+          .map((item) => MushafAyahHotspot.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ))
+          .toList(growable: false),
+    );
+  }
+}
+
+class MushafPageAssets {
+  MushafPageAssets._(this.edition, this.pages);
+
+  static const int pageCount = 604;
+  static const String manifestAsset = 'assets/mushaf/manifest.json';
+
+  final String edition;
+  final Map<int, MushafPageAsset> pages;
+
+  bool get isComplete => pages.length == pageCount &&
+      List.generate(pageCount, (index) => index + 1)
+          .every(pages.containsKey);
+
+  MushafPageAsset? page(int pageNumber) => pages[pageNumber];
+
+  static Future<MushafPageAssets> load() async {
+    final source = await rootBundle.loadString(manifestAsset);
+    return parse(source);
+  }
+
+  static MushafPageAssets parse(String source) {
+    final decoded = jsonDecode(source);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['edition'] is! String ||
+        decoded['pages'] is! List) {
+      throw const FormatException('فهرس صفحات المصحف غير صالح');
+    }
+    final pages = <int, MushafPageAsset>{};
+    for (final raw in decoded['pages'] as List) {
+      final item = MushafPageAsset.fromJson(
+        Map<String, dynamic>.from(raw as Map),
+      );
+      if (pages.containsKey(item.page)) {
+        throw FormatException('تكرار تعريف صفحة المصحف ' + item.page.toString());
+      }
+      pages[item.page] = item;
+    }
+    return MushafPageAssets._(decoded['edition'] as String, pages);
+  }
+}
+
+int _asInt(dynamic value, String field) {
+  if (value is int) return value;
+  throw FormatException('الحقل ' + field + ' يجب أن يكون رقماً صحيحاً');
+}
+
+double _asDouble(dynamic value, String field) {
+  if (value is num) return value.toDouble();
+  throw FormatException('الحقل ' + field + ' يجب أن يكون رقماً');
+}
+).hasMatch(image) ||
+        image != expectedImage ||
+        rawHotspots is! List) {
+      throw const FormatException('بيانات صفحة المصحف غير صالحة');
+    }
+    return MushafPageAsset(
+      page: page,
+      image: image,
+      hotspots: rawHotspots
+          .map((item) => MushafAyahHotspot.fromJson(
+                Map<String, dynamic>.from(item as Map),
+              ))
+          .toList(growable: false),
+    );
+  }
+}
+
+class MushafPageAssets {
+  MushafPageAssets._(this.edition, this.pages);
+
+  static const int pageCount = 604;
+  static const String manifestAsset = 'assets/mushaf/manifest.json';
+
+  final String edition;
+  final Map<int, MushafPageAsset> pages;
+
+  bool get isComplete => pages.length == pageCount &&
+      List.generate(pageCount, (index) => index + 1)
+          .every(pages.containsKey);
+
+  MushafPageAsset? page(int pageNumber) => pages[pageNumber];
+
+  static Future<MushafPageAssets> load() async {
+    final source = await rootBundle.loadString(manifestAsset);
+    return parse(source);
+  }
+
+  static MushafPageAssets parse(String source) {
+    final decoded = jsonDecode(source);
+    if (decoded is! Map<String, dynamic> ||
+        decoded['edition'] is! String ||
+        decoded['pages'] is! List) {
+      throw const FormatException('فهرس صفحات المصحف غير صالح');
+    }
+    final pages = <int, MushafPageAsset>{};
+    for (final raw in decoded['pages'] as List) {
+      final item = MushafPageAsset.fromJson(
+        Map<String, dynamic>.from(raw as Map),
+      );
+      if (pages.containsKey(item.page)) {
+        throw FormatException('تكرار تعريف صفحة المصحف ' + item.page.toString());
+      }
+      pages[item.page] = item;
+    }
+    return MushafPageAssets._(decoded['edition'] as String, pages);
+  }
+}
+
+int _asInt(dynamic value, String field) {
+  if (value is int) return value;
+  throw FormatException('الحقل ' + field + ' يجب أن يكون رقماً صحيحاً');
+}
+
+double _asDouble(dynamic value, String field) {
+  if (value is num) return value.toDouble();
+  throw FormatException('الحقل ' + field + ' يجب أن يكون رقماً');
+}
+).hasMatch(image) ||
         image != expectedImage ||
         rawHotspots is! List) {
       throw const FormatException('بيانات صفحة المصحف غير صالحة');
