@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../cloud/supabase_config.dart';
 
 /// قارئ وتلاوة محددة، مع قائمة السور المتاحة لهذا التسجيل.
 class Reciter {
@@ -97,6 +100,22 @@ class ReciterCatalog {
 
     final preferences = await SharedPreferences.getInstance();
     if (refresh || preferences.getString(_cacheKey) == null) {
+      if (SupabaseConfig.isConfigured) {
+        try {
+          final managed = await _loadManagedReciters();
+          if (managed.isNotEmpty) {
+            _cache = managed;
+            await preferences.setString(
+              _cacheKey,
+              jsonEncode(managed.map((item) => item.toJson()).toList()),
+            );
+            return managed;
+          }
+        } catch (_) {
+          // إذا لم تُجهّز قاعدة البيانات أو لم يتوفر اتصال، نستخدم دليل MP3Quran.
+        }
+      }
+
       try {
         final response = await http
             .get(Uri.parse(_apiUrl), headers: {'Accept': 'application/json'})
@@ -142,6 +161,35 @@ class ReciterCatalog {
         .toList(growable: false);
     _cache = list;
     return list;
+  }
+
+  static Future<List<Reciter>> _loadManagedReciters() async {
+    final rows = await Supabase.instance.client
+        .from('reciters')
+        .select('id,name,rewayah,server_url,file_pattern,surah_list')
+        .eq('enabled', true)
+        .order('name');
+    final result = <Reciter>[];
+    for (final row in rows) {
+      final name = row['name']?.toString().trim() ?? '';
+      final server = row['server_url']?.toString().trim() ?? '';
+      if (name.isEmpty || server.isEmpty) continue;
+      final rawSurahs = row['surah_list'] as List<dynamic>? ?? const [];
+      final surahs = rawSurahs
+          .map((value) => int.tryParse(value.toString()))
+          .whereType<int>()
+          .where((value) => value >= 1 && value <= 114)
+          .toSet();
+      result.add(Reciter(
+        id: row['id'].toString(),
+        name: name,
+        base: server.endsWith('/') ? server : '$server/',
+        pattern: row['file_pattern']?.toString() ?? '{base}{surah}.mp3',
+        surahList: surahs,
+        rewayah: row['rewayah']?.toString() ?? '',
+      ));
+    }
+    return result;
   }
 
   static List<Reciter> _parseApiResponse(Map<String, dynamic> data) {
