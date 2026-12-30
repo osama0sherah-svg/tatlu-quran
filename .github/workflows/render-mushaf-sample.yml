@@ -1,0 +1,47 @@
+name: Render Official Mushaf Sample Page
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/quran-data-validation]
+    paths:
+      - '.github/workflows/render-mushaf-sample.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  render-sample:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify official archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip" \
+            --output mushaf-hafs-ai.zip
+          echo "C2FA8D93A7C4F689B58EB32756E1AE56CD1B7CE4826F63E09723BE8B092224FB  mushaf-hafs-ai.zip" | sha256sum --check
+          unzip -q mushaf-hafs-ai.zip '1441-mushaf-hafs-ai/001___Hafs39__DM.ai' -d mushaf-source
+      - name: Install vector renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y inkscape
+      - name: Render page one for technical inspection
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p preview
+          inkscape "mushaf-source/1441-mushaf-hafs-ai/001___Hafs39__DM.ai" \
+            --export-type=png \
+            --export-filename=preview/mushaf-page-001.png \
+            --export-width=1600
+          file preview/mushaf-page-001.png
+          identify preview/mushaf-page-001.png
+      - name: Upload sample page preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-mushaf-page-001-preview
+          path: preview/mushaf-page-001.png
+          if-no-files-found: error
+          retention-days: 14
