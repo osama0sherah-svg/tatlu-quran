@@ -61,6 +61,9 @@ class AdhkarCollection {
   final String name;
   final List<AdhkarItem> morning;
   final List<AdhkarItem> evening;
+  final List<AdhkarItem> afterPrayer;
+  final List<AdhkarItem> sleep;
+  final List<AdhkarItem> waking;
 
   factory AdhkarCollection.fromJson(Map<String, dynamic> json) {
     List<AdhkarItem> parse(String key) {
@@ -76,6 +79,9 @@ class AdhkarCollection {
       name: json['name'] as String? ?? 'الأذكار',
       morning: parse('morning'),
       evening: parse('evening'),
+      afterPrayer: parse('afterPrayer'),
+      sleep: parse('sleep'),
+      waking: parse('waking'),
     );
   }
 }
