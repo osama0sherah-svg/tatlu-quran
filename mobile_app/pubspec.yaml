@@ -32,6 +32,7 @@ flutter:
     - assets/audio/
     - assets/adhkar/
     - assets/mushaf/
+    - assets/mushaf/pages/
   fonts:
     - family: Tajawal
       fonts:
