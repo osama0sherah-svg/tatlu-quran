@@ -437,12 +437,14 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
   int? _endMs;
   bool _repeatEnabled = false;
   bool _handlingEnd = false;
+  bool _disposed = false;
   String? _rangeLabel;
 
   @override
   void initState() {
     super.initState();
     _positionSubscription = _player.positionStream.listen((position) {
+      if (_disposed || !mounted) return;
       final end = _endMs;
       if (end != null &&
           position.inMilliseconds >= end &&
@@ -455,7 +457,9 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
                 .pause()
                 .then((_) => _player.seek(Duration(milliseconds: _startMs!)))
                 .then((_) => _player.play())
-                .whenComplete(() => _handlingEnd = false),
+                .whenComplete(() {
+                  _handlingEnd = false;
+                }),
           );
         } else {
           _player.pause();
@@ -467,13 +471,15 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
 
   @override
   void dispose() {
+    _disposed = true;
     _positionSubscription?.cancel();
-    _player.dispose();
+    unawaited(_player.dispose());
     super.dispose();
   }
 
   void _playWithoutWaiting() {
-    if (mounted) setState(() => _playing = true);
+    if (!mounted || _disposed) return;
+    setState(() => _playing = true);
     unawaited(_player.play().catchError((Object error) {
       if (!mounted) return;
       setState(() {
@@ -484,21 +490,32 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
   }
 
   Future<void> _togglePlayback() async {
-    if (_player.playing) {
-      await _player.pause();
-      if (mounted) setState(() => _playing = false);
-      return;
-    }
-
-    if (_startMs != null && _endMs != null) {
-      if (_player.position.inMilliseconds >= _endMs!) {
-        await _player.seek(Duration(milliseconds: _startMs!));
+    if (!mounted || _disposed) return;
+    try {
+      if (_player.playing) {
+        await _player.pause();
+        if (mounted && !_disposed) setState(() => _playing = false);
+        return;
       }
-      _playWithoutWaiting();
-      return;
-    }
 
-    await _loadAndPlayAyah();
+      if (_startMs != null && _endMs != null) {
+        if (_player.position.inMilliseconds >= _endMs!) {
+          await _player.seek(Duration(milliseconds: _startMs!));
+        }
+        if (!mounted || _disposed) return;
+        _playWithoutWaiting();
+        return;
+      }
+
+      await _loadAndPlayAyah();
+    } catch (_) {
+      if (mounted && !_disposed) {
+        setState(() {
+          _playing = false;
+          _error = 'تعذّر التحكم في التلاوة. أغلق نافذة الآية وحاول مجددًا.';
+        });
+      }
+    }
   }
 
   Future<void> _chooseAyahRange() async {
@@ -557,6 +574,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
     int? startAyah,
     int? endAyah,
   }) async {
+    if (!mounted || _disposed) return;
     setState(() {
       _loading = true;
       _error = null;
@@ -564,6 +582,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
 
     try {
       await ReciterCatalog.restoreSelected();
+      if (!mounted || _disposed) return;
       final reciter = ReciterCatalog.selected.value;
       if (reciter == null) {
         throw StateError('اختر قارئًا من مكتبة القراء أولًا.');
@@ -584,6 +603,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       final response = await http
           .get(uri, headers: const {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 15));
+      if (!mounted || _disposed) return;
       if (response.statusCode != 200) {
         throw StateError('لا تتوفر بيانات توقيت لهذه التلاوة حاليًا.');
       }
@@ -616,7 +636,9 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       await _player.setAudioSource(
         AudioSource.uri(Uri.parse(reciter.surahUrl(widget.ayah.surah))),
       );
+      if (!mounted || _disposed) return;
       await _player.seek(Duration(milliseconds: start));
+      if (!mounted || _disposed) return;
       _startMs = start;
       _endMs = end;
       _rangeLabel = firstAyah == lastAyah
@@ -624,13 +646,13 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
           : 'الآيات ' + firstAyah.toString() + ' - ' + lastAyah.toString();
       _playWithoutWaiting();
     } catch (error) {
-      if (!mounted) return;
+      if (!mounted || _disposed) return;
       final message = error is StateError
           ? error.message
           : 'تعذر تشغيل الآية. تحقق من اتصال الإنترنت وحاول مجددًا.';
       setState(() => _error = message.toString());
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && !_disposed) setState(() => _loading = false);
     }
   }
 
