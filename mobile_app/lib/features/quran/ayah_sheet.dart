@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
 import 'package:http/http.dart' as http;
 import 'package:just_audio/just_audio.dart';
 
@@ -456,6 +455,17 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
     super.dispose();
   }
 
+  void _playWithoutWaiting() {
+    if (mounted) setState(() => _playing = true);
+    unawaited(_player.play().catchError((Object error) {
+      if (!mounted) return;
+      setState(() {
+        _playing = false;
+        _error = 'تعذّر تشغيل التلاوة. تحقق من اتصال الإنترنت وحاول مجددًا.';
+      });
+    }));
+  }
+
   Future<void> _togglePlayback() async {
     if (_player.playing) {
       await _player.pause();
@@ -467,8 +477,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       if (_player.position.inMilliseconds >= _endMs!) {
         await _player.seek(Duration(milliseconds: _startMs!));
       }
-      if (mounted) setState(() => _playing = true);
-      unawaited(_player.play());
+      _playWithoutWaiting();
       return;
     }
 
@@ -535,8 +544,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       await _player.seek(Duration(milliseconds: start));
       _startMs = start;
       _endMs = end;
-      if (mounted) setState(() => _playing = true);
-      unawaited(_player.play());
+      _playWithoutWaiting();
     } catch (error) {
       if (!mounted) return;
       final message = error is StateError
