@@ -281,8 +281,6 @@ class _KhatmaPageState extends State<KhatmaPage> {
               ),
             ),
           ),
-          const SizedBox(height: 12),
-
         ],
       ),
     );
