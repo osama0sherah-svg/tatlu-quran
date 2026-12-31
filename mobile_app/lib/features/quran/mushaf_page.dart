@@ -233,6 +233,7 @@ class _MushafPageState extends State<MushafPage> {
   Widget _buildPage(int pageNumber, bool isDark) {
     if (pageNumber == 3) {
       return MushafSvgPrototypePage(
+        expectedAyahs: _repository.ayahsOfPage(pageNumber),
         onAyahTap: (surah, number) {
           final ayah = _repository.ayahByReference(surah, number);
           if (ayah != null && mounted) {
