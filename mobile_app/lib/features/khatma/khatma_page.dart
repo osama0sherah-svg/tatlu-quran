@@ -22,6 +22,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
   late DateTime _startDate;
   late int _targetDays;
   late int _lastPage;
+  bool _wirdReadyToComplete = false;
 
   @override
   void initState() {
@@ -103,17 +104,27 @@ class _KhatmaPageState extends State<KhatmaPage> {
   }
 
   Future<void> _openTodayWird() async {
-    if (_finished) return;
+    if (_finished || _wirdReadyToComplete) return;
+    final savedPage = LastReadingStore.page;
+    final startPage = savedPage >= _todayFrom && savedPage <= _todayTo
+        ? savedPage
+        : _todayFrom;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => MushafPage(initialPage: _todayFrom),
+        builder: (_) => MushafPage(initialPage: startPage),
       ),
     );
     if (!mounted) return;
-    final reachedPage = LastReadingStore.page;
-    if (reachedPage > _lastPage) {
-      _setLastPage(reachedPage);
+    if (LastReadingStore.page >= _todayTo) {
+      setState(() => _wirdReadyToComplete = true);
     }
+  }
+
+  void _completeWird() {
+    if (!_wirdReadyToComplete || _finished) return;
+    final completedThrough = _todayTo;
+    _setLastPage(completedThrough);
+    setState(() => _wirdReadyToComplete = false);
   }
 
   void _setDuration(int days) {
@@ -252,10 +263,23 @@ class _KhatmaPageState extends State<KhatmaPage> {
                   ),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _finished ? null : _openTodayWird,
+                    onPressed: _finished || _wirdReadyToComplete
+                        ? null
+                        : _openTodayWird,
                     icon: const Icon(Icons.menu_book_rounded),
-                    label: const Text('ابدأ ورد اليوم في المصحف'),
+                    label: Text(
+                      _lastPage == 0
+                          ? 'اقرأ الورد اليومي'
+                          : 'اقرأ الورد التالي',
+                    ),
                   ),
+                  if (_wirdReadyToComplete) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.tonal(
+                      onPressed: _completeWird,
+                      child: const Text('أتممت الورد'),
+                    ),
+                  ],
                 ],
               ),
             ),
