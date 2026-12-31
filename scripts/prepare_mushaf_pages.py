@@ -65,7 +65,7 @@ def validate_page(page):
     svg_path = PAGES / f"page_{page:03d}.svg"
     json_path = PAGES / f"page_{page:03d}.json"
     svg = svg_path.read_text(encoding="utf-8")
-    if not re.search(r'<svg\\b[^>]*\\bviewBox="[^"]+"', svg):
+    if not re.search(r'<svg\b[^>]*\bviewBox="[^"]+"', svg):
         raise ValueError(f"Page {page}: missing SVG viewBox")
 
     records = json.loads(json_path.read_text(encoding="utf-8"))
