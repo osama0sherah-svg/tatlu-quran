@@ -6,6 +6,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:path_drawing/path_drawing.dart';
 
 import '../../core/quran/quran_repository.dart';
+import '../../core/theme/app_theme.dart';
 
 /// صفحة مصحف SVG مع مطابقة مناطق الضغط مع آيات الصفحة قبل العرض.
 class MushafSvgPage extends StatefulWidget {
@@ -15,19 +16,46 @@ class MushafSvgPage extends StatefulWidget {
     required this.expectedAyahs,
     required this.onAyahTap,
     required this.fallback,
+    required this.isDark,
+    required this.zoom,
   });
 
   final int pageNumber;
   final List<Ayah> expectedAyahs;
   final void Function(int surah, int ayah) onAyahTap;
   final Widget fallback;
+  final bool isDark;
+  final double zoom;
 
   @override
   State<MushafSvgPage> createState() => _MushafSvgPageState();
 }
 
 class _MushafSvgPageState extends State<MushafSvgPage> {
+  late final TransformationController _transformationController;
   late final Future<_PageData> _page = _loadPage();
+
+  @override
+  void initState() {
+    super.initState();
+    _transformationController = TransformationController()
+      ..value = Matrix4.identity()..scale(widget.zoom);
+  }
+
+  @override
+  void didUpdateWidget(covariant MushafSvgPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.zoom != widget.zoom) {
+      _transformationController.value = Matrix4.identity()
+        ..scale(widget.zoom);
+    }
+  }
+
+  @override
+  void dispose() {
+    _transformationController.dispose();
+    super.dispose();
+  }
 
   Future<_PageData> _loadPage() async {
     final number = widget.pageNumber.toString().padLeft(3, '0');
@@ -166,17 +194,28 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
             final size = Size(width, width / aspectRatio);
             final number = widget.pageNumber.toString().padLeft(3, '0');
             return Center(
-              child: SizedBox(
-                width: size.width,
-                height: size.height,
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTapUp: (details) => _handleTap(details, size, data),
-                  child: SvgPicture.asset(
-                    'assets/mushaf/pages/page_$number.svg',
+              child: Container(
+                color: widget.isDark
+                    ? AppColors.ivory
+                    : Theme.of(context).colorScheme.surface,
+                child: InteractiveViewer(
+                  transformationController: _transformationController,
+                  minScale: 0.8,
+                  maxScale: 4.0,
+                  boundaryMargin: const EdgeInsets.all(80),
+                  child: SizedBox(
                     width: size.width,
                     height: size.height,
-                    fit: BoxFit.fill,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapUp: (details) => _handleTap(details, size, data),
+                      child: SvgPicture.asset(
+                        'assets/mushaf/pages/page_$number.svg',
+                        width: size.width,
+                        height: size.height,
+                        fit: BoxFit.fill,
+                      ),
+                    ),
                   ),
                 ),
               ),
