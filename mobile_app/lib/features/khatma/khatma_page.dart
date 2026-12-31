@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/quran/last_reading_store.dart';
 import '../../core/storage/local_store.dart';
+import '../quran/mushaf_page.dart';
 
 class KhatmaPage extends StatefulWidget {
   const KhatmaPage({super.key});
@@ -132,6 +134,20 @@ class _KhatmaPageState extends State<KhatmaPage> {
 
   void _markTodayDone() {
     _setLastPage(_lastPage + _pagesPerDay);
+  }
+
+  Future<void> _openTodayWird() async {
+    if (_finished) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MushafPage(initialPage: _todayFrom),
+      ),
+    );
+    if (!mounted) return;
+    final reachedPage = LastReadingStore.page;
+    if (reachedPage > _lastPage) {
+      _setLastPage(reachedPage);
+    }
   }
 
   void _setDuration(int days) {
@@ -269,7 +285,13 @@ class _KhatmaPageState extends State<KhatmaPage> {
                         : 'من صفحة $_todayFrom إلى صفحة $_todayTo',
                   ),
                   const SizedBox(height: 12),
-                  FilledButton(
+                  FilledButton.icon(
+                    onPressed: _finished ? null : _openTodayWird,
+                    icon: const Icon(Icons.menu_book_rounded),
+                    label: const Text('ابدأ ورد اليوم في المصحف'),
+                  ),
+                  const SizedBox(height: 8),
+                  OutlinedButton(
                     onPressed: _finished ? null : _markTodayDone,
                     child: const Text('أنهيت ورد اليوم'),
                   ),
