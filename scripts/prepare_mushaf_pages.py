@@ -130,7 +130,7 @@ def main():
         )
 
     (PAGES / "page-map.json").write_text(
-        json.dumps(page_map, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(page_map, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
     )
     manifest = {
