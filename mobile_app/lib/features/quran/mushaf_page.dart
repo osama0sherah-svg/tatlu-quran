@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/quran_text_style.dart';
 import 'ayah_sheet.dart';
 import 'mushaf_page_image_view.dart';
+import 'mushaf_svg_prototype_page.dart';
 
 class MushafPage extends StatefulWidget {
   const MushafPage({super.key, this.initialPage});
@@ -230,6 +231,16 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   Widget _buildPage(int pageNumber, bool isDark) {
+    if (pageNumber == 3) {
+      return MushafSvgPrototypePage(
+        onAyahTap: (surah, number) {
+          final ayah = _repository.ayahByReference(surah, number);
+          if (ayah != null && mounted) {
+            showAyahSheet(context, ayah, _surahName(surah));
+          }
+        },
+      );
+    }
     final pageAsset = _pageAssets?.page(pageNumber);
     final fallback = _buildTextPage(pageNumber, isDark);
     if (pageAsset == null || !_hasCompleteHotspots(pageNumber, pageAsset)) {
