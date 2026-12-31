@@ -19,6 +19,15 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Cache pinned Mushaf page assets
+        uses: actions/cache@v4
+        with:
+          path: mobile_app/assets/mushaf/pages
+          key: mushaf-hafs-kfgqpc-1441-22118c3c66e7e3cc1d2a82835fa3fed9e48ab184
+
+      - name: Download and validate all 604 Mushaf pages
+        run: python3 ../scripts/prepare_mushaf_pages.py
+
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
