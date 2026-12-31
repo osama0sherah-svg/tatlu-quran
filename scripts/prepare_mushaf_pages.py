@@ -24,7 +24,7 @@ RAW_BASE = (
 PAGE_COUNT = 604
 
 
-def read_expected_pages():
+def read_expected_ayahs():
     text = QURAN_TEXT.read_text(encoding="utf-8-sig")
     rows = []
     for line in text.splitlines():
@@ -35,30 +35,9 @@ def read_expected_pages():
         if len(parts) != 3:
             raise ValueError(f"Invalid Quran text row: {line[:80]}")
         rows.append((int(parts[0]), int(parts[1])))
-
-    starts = [
-        (int(page), int(surah), int(ayah))
-        for page, surah, ayah in re.findall(
-            r'<page\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"',
-            QURAN_META.read_text(encoding="utf-8"),
-        )
-    ]
-    starts.sort()
-    if len(rows) != 6236 or len(starts) != PAGE_COUNT:
-        raise ValueError("Quran source text or page metadata is incomplete")
-    if [item[0] for item in starts] != list(range(1, PAGE_COUNT + 1)):
-        raise ValueError("Quran page metadata must cover pages 1 through 604")
-
-    expected = {page: [] for page in range(1, PAGE_COUNT + 1)}
-    page_index = 0
-    for surah, ayah in rows:
-        while page_index + 1 < len(starts):
-            _, next_surah, next_ayah = starts[page_index + 1]
-            if (next_surah, next_ayah) > (surah, ayah):
-                break
-            page_index += 1
-        expected[starts[page_index][0]].append((surah, ayah))
-    return expected
+    if len(rows) != 6236:
+        raise ValueError(f"Expected 6236 Quran ayahs, found {len(rows)}")
+    return rows
 
 
 def download_one(page, extension):
@@ -82,11 +61,11 @@ def download_one(page, extension):
     return output
 
 
-def validate_page(page, expected):
+def validate_page(page):
     svg_path = PAGES / f"page_{page:03d}.svg"
     json_path = PAGES / f"page_{page:03d}.json"
     svg = svg_path.read_text(encoding="utf-8")
-    if not re.search(r'<svg\b[^>]*\bviewBox="[^"]+"', svg):
+    if not re.search(r'<svg\\b[^>]*\\bviewBox="[^"]+"', svg):
         raise ValueError(f"Page {page}: missing SVG viewBox")
 
     records = json.loads(json_path.read_text(encoding="utf-8"))
@@ -108,17 +87,12 @@ def validate_page(page, expected):
 
     if len(mapped) != len(set(mapped)):
         raise ValueError(f"Page {page}: duplicate ayah hit regions")
-    if mapped != expected:
-        raise ValueError(
-            f"Page {page}: ayah mapping mismatch; "
-            f"expected {expected[:3]}...{expected[-3:]}, "
-            f"got {mapped[:3]}...{mapped[-3:]}"
-        )
+    return mapped
 
 
 def main():
     PAGES.mkdir(parents=True, exist_ok=True)
-    expected = read_expected_pages()
+    expected = read_expected_ayahs()
     jobs = [
         (page, extension)
         for page in range(1, PAGE_COUNT + 1)
@@ -129,9 +103,36 @@ def main():
         for future in concurrent.futures.as_completed(futures):
             future.result()
 
+    page_map = []
+    combined = []
     for page in range(1, PAGE_COUNT + 1):
-        validate_page(page, expected[page])
+        mapped = validate_page(page)
+        if not mapped:
+            raise ValueError(f"Page {page}: no ayah references")
+        page_map.append({
+            "page": page,
+            "surah": mapped[0][0],
+            "aya": mapped[0][1],
+        })
+        combined.extend(mapped)
 
+    if combined != expected:
+        mismatch = next(
+            (index for index, pair in enumerate(zip(combined, expected))
+             if pair[0] != pair[1]),
+            min(len(combined), len(expected)),
+        )
+        raise ValueError(
+            "The 604 page maps do not match the Quran text sequence at "
+            f"ayah index {mismatch + 1}: "
+            f"page data={combined[mismatch:mismatch + 3]}, "
+            f"Quran text={expected[mismatch:mismatch + 3]}"
+        )
+
+    (PAGES / "page-map.json").write_text(
+        json.dumps(page_map, ensure_ascii=False, indent=2) + "\\n",
+        encoding="utf-8",
+    )
     manifest = {
         "edition": "Madinah Hafs KFGQPC 1441H",
         "source": f"https://github.com/{UPSTREAM_REPO}",
@@ -139,14 +140,16 @@ def main():
         "license": "KFGQPC artwork terms; CC BY 4.0 ayah metadata",
         "page_count": PAGE_COUNT,
         "validated_pages": PAGE_COUNT,
+        "ayah_count": len(combined),
+        "page_map_source": "pinned upstream page JSON",
     }
     (PAGES / "source_manifest.json").write_text(
-        json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
+        json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
         encoding="utf-8",
     )
     print(
-        f"Validated all {PAGE_COUNT} pages and their ayah polygons "
-        f"against the app Quran text/page metadata."
+        f"Validated all {PAGE_COUNT} pages and all {len(combined)} ayah "
+        "polygons against the Quran text. Generated edition-specific page map."
     )
 
 
