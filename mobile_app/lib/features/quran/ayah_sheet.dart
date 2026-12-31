@@ -492,27 +492,51 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
           !_handlingEnd) {
         if (_repeatEnabled && _startMs != null) {
           _handlingEnd = true;
-          unawaited(
-            _player
-                .pause()
-                .then((_) => _player.seek(Duration(milliseconds: _startMs!)))
-                .then((_) => _player.play())
-                .whenComplete(() {
-                  _handlingEnd = false;
-                }),
-          );
+          unawaited(_repeatCurrentSegment());
         } else {
-          _player.pause();
-          if (mounted) setState(() => _playing = false);
+          unawaited(_pauseAtSegmentEnd());
         }
       }
     });
   }
 
+  Future<void> _repeatCurrentSegment() async {
+    try {
+      if (_disposed || !mounted) return;
+      await _player.pause();
+      if (_disposed || !mounted) return;
+      final start = _startMs;
+      if (start == null) return;
+      await _player.seek(Duration(milliseconds: start));
+      if (_disposed || !mounted) return;
+      await _player.play();
+    } catch (_) {
+      if (!_disposed && mounted) {
+        setState(() {
+          _playing = false;
+          _error = 'تعذّر تكرار المقطع الصوتي. حاول تشغيله مجددًا.';
+        });
+      }
+    } finally {
+      _handlingEnd = false;
+    }
+  }
+
+  Future<void> _pauseAtSegmentEnd() async {
+    try {
+      await _player.pause();
+    } catch (_) {
+      // The player may already be disposing as the ayah sheet closes.
+    }
+    if (!_disposed && mounted) setState(() => _playing = false);
+  }
+
   @override
   void dispose() {
     _disposed = true;
-    _positionSubscription?.cancel();
+    final subscription = _positionSubscription;
+    _positionSubscription = null;
+    if (subscription != null) unawaited(subscription.cancel());
     unawaited(_player.dispose());
     super.dispose();
   }
@@ -521,7 +545,7 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
     if (!mounted || _disposed) return;
     setState(() => _playing = true);
     unawaited(_player.play().catchError((Object error) {
-      if (!mounted) return;
+      if (_disposed || !mounted) return;
       setState(() {
         _playing = false;
         _error = 'تعذّر تشغيل التلاوة. تحقق من اتصال الإنترنت وحاول مجددًا.';
