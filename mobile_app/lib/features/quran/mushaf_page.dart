@@ -5,13 +5,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/quran/last_reading_store.dart';
-import '../../core/quran/mushaf_page_assets.dart';
 import '../../core/quran/quran_repository.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/theme/quran_text_style.dart';
 import 'ayah_sheet.dart';
-import 'mushaf_page_image_view.dart';
-import 'mushaf_svg_prototype_page.dart';
+import 'mushaf_svg_page.dart';
 
 class MushafPage extends StatefulWidget {
   const MushafPage({super.key, this.initialPage});
@@ -31,7 +29,6 @@ class _MushafPageState extends State<MushafPage> {
   late final PageController _controller;
   late final Future<void> _loading;
   Map<int, String> _surahNames = {};
-  MushafPageAssets? _pageAssets;
   int _currentPage = 1;
   double _fontSize = 21;
 
@@ -49,7 +46,6 @@ class _MushafPageState extends State<MushafPage> {
 
   Future<void> _load() async {
     await _repository.loadAyahs();
-    _pageAssets = await MushafPageAssets.load();
     final xml = await rootBundle.loadString(QuranRepository.metadataAssetPath);
     _surahNames = {
       for (final match in _surahTag.allMatches(xml))
@@ -214,41 +210,12 @@ class _MushafPageState extends State<MushafPage> {
     );
   }
 
-  bool _hasCompleteHotspots(int pageNumber, MushafPageAsset pageAsset) {
-    final ayahs = _repository.ayahsOfPage(pageNumber);
-    if (ayahs.isEmpty || pageAsset.hotspots.isEmpty) return false;
-    final expected = ayahs
-        .map((ayah) => ayah.surah.toString() + ':' + ayah.number.toString())
-        .toSet();
-    final mappedList = pageAsset.hotspots
-        .map((item) => item.surah.toString() + ':' + item.ayah.toString())
-        .toList(growable: false);
-    final mapped = mappedList.toSet();
-    // نرفض النقاط المكررة أو الزائدة، وليس فقط الخرائط الناقصة.
-    return mapped.length == mappedList.length &&
-        mapped.length == expected.length &&
-        mapped.containsAll(expected);
-  }
-
   Widget _buildPage(int pageNumber, bool isDark) {
-    if (pageNumber == 3) {
-      return MushafSvgPrototypePage(
-        expectedAyahs: _repository.ayahsOfPage(pageNumber),
-        onAyahTap: (surah, number) {
-          final ayah = _repository.ayahByReference(surah, number);
-          if (ayah != null && mounted) {
-            showAyahSheet(context, ayah, _surahName(surah));
-          }
-        },
-      );
-    }
-    final pageAsset = _pageAssets?.page(pageNumber);
     final fallback = _buildTextPage(pageNumber, isDark);
-    if (pageAsset == null || !_hasCompleteHotspots(pageNumber, pageAsset)) {
-      return fallback;
-    }
-    return MushafPageImageView(
-      pageAsset: pageAsset,
+    return MushafSvgPage(
+      key: ValueKey(pageNumber),
+      pageNumber: pageNumber,
+      expectedAyahs: _repository.ayahsOfPage(pageNumber),
       fallback: fallback,
       onAyahTap: (surah, number) {
         final ayah = _repository.ayahByReference(surah, number);
