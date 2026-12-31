@@ -749,11 +749,23 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
           ? 'الآية ' + firstAyah.toString()
           : 'الآيات ' + firstAyah.toString() + ' - ' + lastAyah.toString();
       _playWithoutWaiting();
+    } on TimeoutException {
+      if (!mounted || _disposed) return;
+      setState(() => _error =
+          'انتهت مهلة الاتصال بخدمة توقيت الآيات. أعد المحاولة لاحقًا.');
+    } on http.ClientException catch (error) {
+      if (!mounted || _disposed) return;
+      setState(() => _error =
+          'تعذر الوصول إلى خدمة توقيت الآيات: ${error.message}');
+    } on FormatException {
+      if (!mounted || _disposed) return;
+      setState(() => _error =
+          'وصلت استجابة غير مفهومة من خدمة توقيت الآيات.');
     } catch (error) {
       if (!mounted || _disposed) return;
       final message = error is StateError
           ? error.message
-          : 'تعذر تشغيل الآية. تحقق من اتصال الإنترنت وحاول مجددًا.';
+          : 'تعذر تشغيل الآية ( ${error.runtimeType} ). حاول مجددًا.';
       setState(() => _error = message.toString());
     } finally {
       if (mounted && !_disposed) setState(() => _loading = false);
