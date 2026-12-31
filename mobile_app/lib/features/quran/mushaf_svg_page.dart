@@ -35,19 +35,23 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
   late final TransformationController _transformationController;
   late final Future<_PageData> _page = _loadPage();
 
+  Matrix4 _zoomMatrix(double zoom) {
+    return Matrix4.identity()
+      ..scaleByDouble(zoom, zoom, 1.0, 1.0);
+  }
+
   @override
   void initState() {
     super.initState();
     _transformationController = TransformationController()
-      ..value = Matrix4.identity()..scale(widget.zoom);
+      ..value = _zoomMatrix(widget.zoom);
   }
 
   @override
   void didUpdateWidget(covariant MushafSvgPage oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.zoom != widget.zoom) {
-      _transformationController.value = Matrix4.identity()
-        ..scale(widget.zoom);
+      _transformationController.value = _zoomMatrix(widget.zoom);
     }
   }
 
@@ -64,7 +68,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
     final json = await rootBundle.loadString('$base.json');
 
     final viewBoxMatch = RegExp(
-      r'viewBox\s*=\s*"([^"]+)"',
+      r'viewBox\\s*=\\s*"([^"]+)"',
     ).firstMatch(svg);
     if (viewBoxMatch == null) {
       throw const FormatException('مساحة رسم صفحة المصحف غير موجودة');
@@ -72,7 +76,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
     final viewBoxValues = viewBoxMatch
         .group(1)!
         .trim()
-        .split(RegExp(r'[\s,]+'))
+        .split(RegExp(r'[\\s,]+'))
         .map(double.parse)
         .toList(growable: false);
     if (viewBoxValues.length != 4 ||
@@ -140,7 +144,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
       return parseSvgPathData(trimmed);
     }
 
-    final numbers = RegExp(r'-?\d+(?:\.\d+)?')
+    final numbers = RegExp(r'-?\\d+(?:\\.\\d+)?')
         .allMatches(trimmed)
         .map((match) => double.parse(match.group(0)!))
         .toList(growable: false);
@@ -185,8 +189,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
         final data = snapshot.data!;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final aspectRatio =
-                data.viewBox.width / data.viewBox.height;
+            final aspectRatio = data.viewBox.width / data.viewBox.height;
             final width = constraints.maxWidth <
                     constraints.maxHeight * aspectRatio
                 ? constraints.maxWidth
