@@ -221,4 +221,5 @@ class AdhkarRepository {
     result.validate();
     _cache = result;
     return result;
+  }
 }
