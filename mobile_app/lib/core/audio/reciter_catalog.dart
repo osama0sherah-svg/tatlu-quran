@@ -28,6 +28,9 @@ class Reciter {
 
   bool hasSurah(int surah) => surahList.isEmpty || surahList.contains(surah);
 
+  /// عدد السور المتاحة لهذا التسجيل؛ القائمة الفارغة تعني توفر جميع السور.
+  int get availableSurahCount => surahList.isEmpty ? 114 : surahList.length;
+
   String surahUrl(int surah) {
     if (surah < 1 || surah > 114 || !hasSurah(surah)) {
       throw ArgumentError.value(surah, 'surah', 'السورة غير متاحة لهذه التلاوة');
