@@ -1,4 +1,4 @@
-name: Build TATLU Test Package
+name: Build TATLU Lightweight Test APK
 
 on:
   workflow_dispatch:
@@ -56,38 +56,11 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build lightweight release APK for this Android device
+        run: flutter build apk --release --target-platform android-arm64
 
-      - name: Assemble one ZIP with APK, updated source, and test guide
-        shell: bash
-        run: |
-          set -euo pipefail
-          PACKAGE="$RUNNER_TEMP/TATLU-test-package"
-          mkdir -p "$PACKAGE/source"
-          cd ..
-          git archive HEAD | tar -xf - -C "$PACKAGE/source"
-          mkdir -p "$PACKAGE/source/mobile_app/assets/mushaf"
-          cp -R mobile_app/assets/mushaf/pages "$PACKAGE/source/mobile_app/assets/mushaf/pages"
-          cp mobile_app/build/app/outputs/flutter-apk/app-debug.apk "$PACKAGE/TATLU-debug.apk"
-          cat > "$PACKAGE/دليل-اختبار-تتلو.md" <<'EOF'
-          # دليل اختبار تتلو
-          اختبر العناصر التالية على الهاتف وسجّل نجاح أو فشل كل عنصر:
-          1. فتح المصحف المصوّر والتنقل بين الصفحات الـ604.
-          2. الضغط على الآية وفتح نافذة الآية والتفسير.
-          3. تشغيل التلاوة من نافذة الآية، ثم الإيقاف والاستئناف.
-          4. إغلاق نافذة الآية أثناء التلاوة والتأكد من عدم ظهور شاشة حمراء.
-          5. الانتقال بين الآيات والسور وتجربة القرّاء.
-          6. البحث عن سورة أو آية وفتح نتيجتها.
-          7. فتح الختمة والورد اليومي والانتقال التلقائي إلى صفحة المصحف.
-          8. التأكد من حفظ آخر موضع قراءة وتحديث تقدم الختمة.
-          9. تجربة العلامات المرجعية.
-          10. فتح الأذكار وتجربة العدّ والتنقل.
-          11. اختبار العمل بعد إغلاق التطبيق وإعادة فتحه.
-          ملاحظة: نجاح البناء والاختبارات الآلية لا يغني عن اختبار التشغيل على الهاتف.
-          EOF
-          cd "$RUNNER_TEMP"
-          zip -qr "$GITHUB_WORKSPACE/TATLU-test-package.zip" TATLU-test-package
+      - name: Prepare APK for upload
+        run: cp build/app/outputs/flutter-apk/app-release.apk ../TATLU-Android-arm64.apk
 
       - name: Remove previous build artifacts to free repository storage
         uses: actions/github-script@v7
@@ -116,7 +89,7 @@ jobs:
       - name: Upload the single test package
         uses: actions/upload-artifact@v4
         with:
-          name: TATLU-test-package
-          path: TATLU-test-package.zip
+          name: TATLU-Android-arm64-release
+          path: TATLU-Android-arm64.apk
           if-no-files-found: error
           retention-days: 14
