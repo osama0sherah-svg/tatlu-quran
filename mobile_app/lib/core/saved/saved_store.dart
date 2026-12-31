@@ -28,12 +28,21 @@ class SavedAyah {
       };
 
   factory SavedAyah.fromJson(Map<String, dynamic> json) {
+    final surah = json['surah'] as int;
+    final number = json['number'] as int;
+    final page = json['page'] as int;
+    final surahName = json['surahName'] as String;
+    final text = json['text'] as String;
+    if (surah < 1 || surah > 114 || number < 1 ||
+        page < 1 || page > 604 || text.trim().isEmpty) {
+      throw const FormatException('بيانات الآية المحفوظة خارج النطاق');
+    }
     return SavedAyah(
-      surah: json['surah'] as int,
-      number: json['number'] as int,
-      page: json['page'] as int,
-      surahName: json['surahName'] as String,
-      text: json['text'] as String,
+      surah: surah,
+      number: number,
+      page: page,
+      surahName: surahName,
+      text: text,
     );
   }
 }
@@ -73,14 +82,20 @@ class AyahNote {
   factory AyahNote.fromJson(Map<String, dynamic> json) {
     final rawSurah = json['surah'];
     final rawNumber = json['number'];
+    if ((rawSurah == null) != (rawNumber == null) ||
+        (rawSurah != null &&
+            (rawSurah is! int || rawSurah < 1 || rawSurah > 114)) ||
+        (rawNumber != null && (rawNumber is! int || rawNumber < 1))) {
+      throw const FormatException('ربط الملاحظة بالآية غير صالح');
+    }
     return AyahNote(
       id: json['id'] as int,
       title: json['title'] as String? ?? '',
       body: json['body'] as String? ?? '',
       updatedAt: DateTime.tryParse(json['updatedAt'] as String? ?? '') ??
           DateTime.now(),
-      surah: rawSurah is int ? rawSurah : null,
-      number: rawNumber is int ? rawNumber : null,
+      surah: rawSurah as int?,
+      number: rawNumber as int?,
     );
   }
 }
@@ -135,7 +150,7 @@ class SavedStore {
   }
 
   static void addBookmark(int page) {
-    if (bookmarks.value.contains(page)) return;
+    if (page < 1 || page > 604 || bookmarks.value.contains(page)) return;
     final updated = <int>[...bookmarks.value, page]..sort();
     bookmarks.value = updated;
     _saveBookmarks();
@@ -153,6 +168,11 @@ class SavedStore {
     int? surah,
     int? number,
   }) {
+    if ((surah == null) != (number == null) ||
+        (surah != null && (surah < 1 || surah > 114)) ||
+        (number != null && number < 1)) {
+      throw ArgumentError('يجب تحديد سورة وآية صحيحتين معًا');
+    }
     final now = DateTime.now();
     final note = AyahNote(
       id: now.microsecondsSinceEpoch,
@@ -286,7 +306,12 @@ class SavedStore {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! List) return <int>[];
-      return decoded.whereType<int>().toList()..sort();
+      return decoded
+          .whereType<int>()
+          .where((page) => page >= 1 && page <= 604)
+          .toSet()
+          .toList()
+        ..sort();
     } catch (_) {
       return <int>[];
     }
