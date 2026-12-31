@@ -16,7 +16,19 @@ void main() {
     expect(reciter.surahUrl(1), 'https://example.com/audio/001.mp3');
     expect(reciter.surahUrl(114), 'https://example.com/audio/114.mp3');
     expect(reciter.hasSurah(2), isTrue);
+    expect(reciter.availableSurahCount, 3);
     expect(reciter.hasSurah(3), isFalse);
     expect(() => reciter.surahUrl(3), throwsArgumentError);
+  });
+
+  test('an unspecified surah list represents all 114 surahs', () {
+    final reciter = Reciter.fromJson({
+      'id': 'test-all',
+      'name': 'قارئ شامل',
+      'base': 'https://example.com/audio/',
+    });
+
+    expect(reciter.availableSurahCount, 114);
+    expect(reciter.hasSurah(114), isTrue);
   });
 }
