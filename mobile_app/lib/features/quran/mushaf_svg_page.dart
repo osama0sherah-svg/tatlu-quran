@@ -68,7 +68,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
     final json = await rootBundle.loadString('$base.json');
 
     final viewBoxMatch = RegExp(
-      r'viewBox\\s*=\\s*"([^"]+)"',
+      r'viewBox\s*=\s*"([^"]+)"',
     ).firstMatch(svg);
     if (viewBoxMatch == null) {
       throw const FormatException('مساحة رسم صفحة المصحف غير موجودة');
@@ -76,7 +76,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
     final viewBoxValues = viewBoxMatch
         .group(1)!
         .trim()
-        .split(RegExp(r'[\\s,]+'))
+        .split(RegExp(r'[\s,]+'))
         .map(double.parse)
         .toList(growable: false);
     if (viewBoxValues.length != 4 ||
@@ -144,7 +144,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
       return parseSvgPathData(trimmed);
     }
 
-    final numbers = RegExp(r'-?\\d+(?:\\.\\d+)?')
+    final numbers = RegExp(r'-?\d+(?:\.\d+)?')
         .allMatches(trimmed)
         .map((match) => double.parse(match.group(0)!))
         .toList(growable: false);
