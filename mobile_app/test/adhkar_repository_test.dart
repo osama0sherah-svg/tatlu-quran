@@ -44,5 +44,39 @@ void main() {
     expect(collection.afterPrayer[2].repeatCount, 33);
     expect(collection.morning.first.isQuran, isTrue);
     expect(collection.morning.first.quranRef, '112:1-4');
+    expect(collection.allItems, isNotEmpty);
+    expect(collection.validate, returnsNormally);
+  });
+
+  test('rejects malformed Quran references in adhkar content', () {
+    final collection = AdhkarCollection(
+      name: 'اختبار',
+      morning: [
+        AdhkarItem.fromJson({
+          'text': null,
+          'quranRef': '115:1',
+          'source': 'القرآن الكريم',
+        }),
+      ],
+      evening: const [],
+    );
+
+    expect(collection.validate, throwsFormatException);
+  });
+
+  test('requires each item to have either text or a Quran reference', () {
+    final collection = AdhkarCollection(
+      name: 'اختبار',
+      morning: [
+        AdhkarItem.fromJson({
+          'text': 'ذكر',
+          'quranRef': '2:201',
+          'source': 'مصدر',
+        }),
+      ],
+      evening: const [],
+    );
+
+    expect(collection.validate, throwsFormatException);
   });
 }
