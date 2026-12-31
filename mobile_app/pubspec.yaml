@@ -18,6 +18,8 @@ dependencies:
   flutter_local_notifications: ^19.5.0
   timezone: ^0.10.1
   flutter_timezone: ^5.1.1
+  flutter_svg: ^2.0.10
+  path_drawing: ^1.0.1
 
 dev_dependencies:
   flutter_test:
@@ -33,6 +35,7 @@ flutter:
     - assets/adhkar/
     - assets/mushaf/
     - assets/mushaf/pages/
+    - assets/mushaf/prototype/
   fonts:
     - family: Tajawal
       fonts:
