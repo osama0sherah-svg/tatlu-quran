@@ -21,6 +21,9 @@ void main() {
     expect(ayahs.last.number, 6);
     expect(ayahs.last.page, 604);
 
+    expect(repository.ayahsOfPage(120).last.number, 77);
+    expect(repository.ayahsOfPage(121).first.number, 78);
+
     for (var page = 1; page <= QuranRepository.pageCount; page++) {
       expect(
         repository.ayahsOfPage(page),
