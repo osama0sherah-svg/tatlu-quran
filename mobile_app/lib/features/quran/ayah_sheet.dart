@@ -649,8 +649,37 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
       String normalizeAudioBase(String value) {
         final parsed = Uri.tryParse(value.trim());
         if (parsed == null || !parsed.hasAuthority) return value.trim();
-        return '${parsed.host.toLowerCase()}${parsed.path}'
-            .replaceFirst(RegExp(r'/+
+        var normalized = '${parsed.host.toLowerCase()}${parsed.path}';
+        while (normalized.endsWith('/')) {
+          normalized = normalized.substring(0, normalized.length - 1);
+        }
+        return normalized;
+      }
+
+      final selectedBase = normalizeAudioBase(reciter.base);
+      Map<String, dynamic>? matchedRead;
+      for (final row in readsDecoded) {
+        if (row is! Map) continue;
+        final candidate = Map<String, dynamic>.from(row);
+        final folder = candidate['folder_url']?.toString() ?? '';
+        if (folder.isNotEmpty && normalizeAudioBase(folder) == selectedBase) {
+          matchedRead = candidate;
+          break;
+        }
+      }
+      final readId = int.tryParse(matchedRead?['id']?.toString() ?? '');
+      if (readId == null) {
+        throw StateError('تعذر مطابقة القارئ مع خدمة توقيت الآيات.');
+      }
+
+      final uri = Uri.https(
+        'mp3quran.net',
+        '/api/v3/ayat_timing',
+        {
+          'surah': widget.ayah.surah.toString(),
+          'read': readId.toString(),
+        },
+      );
       final response = await http
           .get(uri, headers: const {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 15));
