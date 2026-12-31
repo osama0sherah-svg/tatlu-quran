@@ -60,11 +60,14 @@ class _MushafSvgPrototypePageState extends State<MushafSvgPrototypePage> {
       );
     }).toList(growable: false);
 
-    final mapped = regions.map((region) => '${region.surah}:${region.ayah}').toList();
+    final mapped = regions
+        .map((region) => '${region.surah}:${region.ayah}')
+        .toList();
     final expected = widget.expectedAyahs
         .map((ayah) => '${ayah.surah}:${ayah.number}')
         .toList(growable: false);
-    if (mapped.length != mapped.toSet().length || mapped.length != expected.length) {
+    if (mapped.length != mapped.toSet().length ||
+        mapped.length != expected.length) {
       throw const FormatException('عدد مواضع الآيات مكرر أو لا يطابق الصفحة');
     }
     for (var index = 0; index < expected.length; index++) {
@@ -103,7 +106,9 @@ class _MushafSvgPrototypePageState extends State<MushafSvgPrototypePage> {
         }
         return LayoutBuilder(
           builder: (context, constraints) {
-            final width = constraints.maxWidth < constraints.maxHeight * _viewBoxWidth / _viewBoxHeight
+            final width =
+                constraints.maxWidth <
+                    constraints.maxHeight * _viewBoxWidth / _viewBoxHeight
                 ? constraints.maxWidth
                 : constraints.maxHeight * _viewBoxWidth / _viewBoxHeight;
             final size = Size(width, width * _viewBoxHeight / _viewBoxWidth);
