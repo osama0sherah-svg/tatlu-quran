@@ -35,7 +35,7 @@ Future<void> showAyahSheet(
   );
 }
 
-class _AyahSheet extends StatelessWidget {
+class _AyahSheet extends StatefulWidget {
   const _AyahSheet({
     required this.ayah,
     required this.surahName,
@@ -46,75 +46,114 @@ class _AyahSheet extends StatelessWidget {
   final String surahName;
   final String text;
 
+  @override
+  State<_AyahSheet> createState() => _AyahSheetState();
+}
+
+class _AyahSheetState extends State<_AyahSheet> {
+  bool _showingTafsir = false;
+  late Future<String?> _tafsirFuture;
+
+  Ayah get ayah => widget.ayah;
+  String get surahName => widget.surahName;
+  String get text => widget.text;
+
   String get _copyText =>
       '$text ﴿${ayah.number}﴾\n$surahName - صفحة ${ayah.page}';
 
-  void _showTafsir(BuildContext context) {
-    final future = TafsirRepository.forAyah(ayah.surah, ayah.number);
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (sheetContext) {
-        final theme = Theme.of(sheetContext);
-        return SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+  void _showTafsir() {
+    setState(() {
+      _tafsirFuture = TafsirRepository.forAyah(ayah.surah, ayah.number);
+      _showingTafsir = true;
+    });
+  }
+
+  Widget _buildTafsir(BuildContext context) {
+    final theme = Theme.of(context);
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
               children: [
-                Text(
-                  'تفسير $surahName - الآية ${ayah.number}',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
+                IconButton(
+                  tooltip: 'العودة إلى خيارات الآية',
+                  onPressed: () => setState(() => _showingTafsir = false),
+                  icon: const Icon(Icons.arrow_back),
+                ),
+                Expanded(
+                  child: Text(
+                    'تفسير $surahName - الآية ${ayah.number}',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 16),
-                FutureBuilder<String?>(
-                  future: future,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState != ConnectionState.done) {
-                      return const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    }
-                    if (snapshot.hasError) {
-                      return const Text(
-                        'تعذر تحميل التفسير. تحقق من سلامة ملفات التطبيق.',
-                        textAlign: TextAlign.center,
-                      );
-                    }
-                    final tafsir = snapshot.data;
-                    if (tafsir == null || tafsir.isEmpty) {
-                      return const Text(
-                        'لا تتوفر بيانات تفسير لهذه الآية حاليًا.',
-                        textAlign: TextAlign.center,
-                      );
-                    }
-                    return Text(
-                      tafsir,
-                      textDirection: TextDirection.rtl,
-                      textAlign: TextAlign.justify,
-                      style: theme.textTheme.bodyLarge?.copyWith(height: 1.9),
-                    );
-                  },
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  TafsirRepository.attribution,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
+                const SizedBox(width: 48),
               ],
             ),
-          ),
-        );
-      },
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.3)),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                text,
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 20, height: 1.8, fontFamily: kQuranFontFamily),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _AyahPlaybackTile(ayah: ayah, surahName: surahName),
+            const Divider(),
+            FutureBuilder<String?>(
+              future: _tafsirFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                if (snapshot.hasError) {
+                  return const Text(
+                    'تعذر تحميل التفسير. تحقق من سلامة ملفات التطبيق.',
+                    textAlign: TextAlign.center,
+                  );
+                }
+                final tafsir = snapshot.data;
+                if (tafsir == null || tafsir.isEmpty) {
+                  return const Text(
+                    'لا تتوفر بيانات تفسير لهذه الآية حاليًا.',
+                    textAlign: TextAlign.center,
+                  );
+                }
+                return Text(
+                  tafsir,
+                  textDirection: TextDirection.rtl,
+                  textAlign: TextAlign.justify,
+                  style: theme.textTheme.bodyLarge?.copyWith(height: 1.9),
+                );
+              },
+            ),
+            const SizedBox(height: 16),
+            Text(
+              TafsirRepository.attribution,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -173,6 +212,7 @@ class _AyahSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (_showingTafsir) return _buildTafsir(context);
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
 
@@ -272,7 +312,7 @@ class _AyahSheet extends StatelessWidget {
               leading: Icon(Icons.menu_book_outlined, color: primary),
               title: const Text('التفسير الميسّر'),
               subtitle: const Text('عرض تفسير هذه الآية'),
-              onTap: () => _showTafsir(context),
+              onTap: _showTafsir,
             ),
           ],
         ),
