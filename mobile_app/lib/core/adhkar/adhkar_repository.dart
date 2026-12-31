@@ -49,7 +49,7 @@ class AdhkarItem {
       throw FormatException('عدد التكرار غير صالح: $section[$index]');
     }
     if (hasQuranRef) {
-      final match = RegExp(r'^([1-9][0-9]{0,2}):([1-9][0-9]{0,2})(?:-([1-9][0-9]{0,2}))?)
+      final match = RegExp(r'^([1-9][0-9]{0,2}):([1-9][0-9]{0,2})(?:-([1-9][0-9]{0,2}))?
           .firstMatch(quranRef!.trim());
       if (match == null) {
         throw FormatException('مرجع قرآني غير صالح: $section[$index]');
@@ -220,8 +220,7 @@ class AdhkarRepository {
     _cache = result;
     return result;
   }
-}
-)
+})
           .firstMatch(quranRef!.trim());
       if (match == null) {
         throw FormatException('مرجع قرآني غير صالح: $section[$index]');
