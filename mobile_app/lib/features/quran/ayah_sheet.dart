@@ -591,9 +591,166 @@ class _AyahPlaybackTileState extends State<_AyahPlaybackTile> {
         throw StateError('السورة غير متاحة للقارئ المختار.');
       }
 
-      final readId = int.tryParse(reciter.id.split('-').last);
+      // رقم القارئ/المصحف في قائمة القراء ليس بالضرورة رقم القراءة
+      // في خدمة توقيت الآيات؛ نطابق مصدر الصوت مع قائمة القراءات التي
+      // توفر التوقيتات بدل افتراض أن آخر جزء من المعرّف هو read ID.
+      final readsUri = Uri.https('mp3quran.net', '/api/v3/ayat_timing/reads');
+      final readsResponse = await http
+          .get(readsUri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15));
+      if (!mounted || _disposed) return;
+      if (readsResponse.statusCode != 200) {
+        throw StateError('تعذر جلب قائمة القراءات التي تدعم توقيت الآيات.');
+      }
+      final readsDecoded = jsonDecode(utf8.decode(readsResponse.bodyBytes));
+      if (readsDecoded is! List) {
+        throw StateError('استجابة قائمة توقيتات القراء غير متوقعة.');
+      }
+      String normalizeAudioBase(String value) {
+        final parsed = Uri.tryParse(value.trim());
+        if (parsed == null || !parsed.hasAuthority) return value.trim();
+        return '${parsed.host.toLowerCase()}${parsed.path}'
+            .replaceFirst(RegExp(r'/+
+      final response = await http
+          .get(uri, headers: const {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15));
+      if (!mounted || _disposed) return;
+      if (response.statusCode != 200) {
+        throw StateError('لا تتوفر بيانات توقيت لهذه التلاوة حاليًا.');
+      }
+
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! List) {
+        throw StateError('صيغة توقيت الآيات غير متوقعة.');
+      }
+      final firstAyah = startAyah ?? widget.ayah.number;
+      final lastAyah = endAyah ?? widget.ayah.number;
+      final timings = <int, Map<String, dynamic>>{};
+      for (final row in decoded) {
+        if (row is Map<String, dynamic>) {
+          final number = int.tryParse(row['ayah'].toString());
+          if (number != null) timings[number] = row;
+        }
+      }
+      final firstTiming = timings[firstAyah];
+      final lastTiming = timings[lastAyah];
+      if (firstTiming == null || lastTiming == null) {
+        throw StateError('لا تتوفر بيانات توقيت لهذا المقطع مع القارئ المختار.');
+      }
+
+      final start = int.tryParse(firstTiming['start_time'].toString());
+      final end = int.tryParse(lastTiming['end_time'].toString());
+      if (start == null || end == null || end <= start) {
+        throw StateError('بيانات توقيت الآية غير صالحة.');
+      }
+
+      await _player.setAudioSource(
+        AudioSource.uri(Uri.parse(reciter.surahUrl(widget.ayah.surah))),
+      );
+      if (!mounted || _disposed) return;
+      await _player.seek(Duration(milliseconds: start));
+      if (!mounted || _disposed) return;
+      _startMs = start;
+      _endMs = end;
+      _rangeLabel = firstAyah == lastAyah
+          ? 'الآية ' + firstAyah.toString()
+          : 'الآيات ' + firstAyah.toString() + ' - ' + lastAyah.toString();
+      _playWithoutWaiting();
+    } catch (error) {
+      if (!mounted || _disposed) return;
+      final message = error is StateError
+          ? error.message
+          : 'تعذر تشغيل الآية. تحقق من اتصال الإنترنت وحاول مجددًا.';
+      setState(() => _error = message.toString());
+    } finally {
+      if (mounted && !_disposed) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          leading: Icon(
+            _playing ? Icons.pause_circle_outline : Icons.volume_up_outlined,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+          title: Text(_playing ? 'إيقاف تلاوة الآية' : 'استماع إلى الآية'),
+          subtitle: const Text('بالقارئ المختار، وتتوقف التلاوة عند نهاية الآية'),
+          trailing: _loading
+              ? const SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : null,
+          onTap: _loading ? null : _togglePlayback,
+        ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _loading ? null : _chooseAyahRange,
+            icon: const Icon(Icons.queue_music_outlined),
+            label: const Text('اختيار مقطع من هذه الآية'),
+          ),
+        ),
+        if (_rangeLabel != null)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              'المقطع المحدد: $_rangeLabel',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: _startMs == null
+                ? null
+                : () => setState(() => _repeatEnabled = !_repeatEnabled),
+            icon: Icon(
+              _repeatEnabled ? Icons.repeat_one_rounded : Icons.repeat_one_rounded,
+              color: _repeatEnabled
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+            ),
+            label: Text(_repeatEnabled ? 'إيقاف تكرار الآية' : 'تكرار الآية'),
+          ),
+        ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              _error!,
+              textAlign: TextAlign.start,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          ),
+      ],
+    );
+  }
+}
+), '');
+      }
+      final selectedBase = normalizeAudioBase(reciter.base);
+      Map<String, dynamic>? matchedRead;
+      for (final row in readsDecoded) {
+        if (row is! Map) continue;
+        final candidate = Map<String, dynamic>.from(row);
+        final folder = candidate['folder_url']?.toString() ?? '';
+        if (folder.isNotEmpty && normalizeAudioBase(folder) == selectedBase) {
+          matchedRead = candidate;
+          break;
+        }
+      }
+      final readId = int.tryParse(matchedRead?['id']?.toString() ?? '');
       if (readId == null) {
-        throw StateError('تعذر تحديد مصدر توقيت الآيات لهذا القارئ.');
+        throw StateError(
+          'القارئ المختار لا يملك توقيتات آيات متاحة في مصدر التلاوة. اختر قارئًا آخر.',
+        );
       }
 
       final uri = Uri.https('mp3quran.net', '/api/v3/ayat_timing', {
