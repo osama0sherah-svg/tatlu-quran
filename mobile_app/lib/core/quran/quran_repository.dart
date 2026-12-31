@@ -41,10 +41,6 @@ class QuranRepository {
   static Map<int, List<Ayah>> _bySurah = {};
   static Future<List<Ayah>>? _pending;
 
-  static final RegExp _pageTag = RegExp(
-    r'<page\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"',
-  );
-
   bool get isImported => _ayahs != null;
 
   Future<List<Ayah>> loadAyahs() {
