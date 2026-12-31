@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 /// آية واحدة من القرآن الكريم (رواية حفص عن عاصم، الرسم العثماني).
@@ -27,6 +29,7 @@ class _PageStart {
 class QuranRepository {
   static const String textAssetPath = 'assets/quran/quran-uthmani.txt';
   static const String metadataAssetPath = 'assets/quran/quran-data.xml';
+  static const String pageMapAssetPath = 'assets/mushaf/pages/page-map.json';
   static const String attribution =
       'Tanzil Project - https://tanzil.net - Creative Commons Attribution 3.0';
 
@@ -64,10 +67,10 @@ class QuranRepository {
   Future<List<Ayah>> _load() async {
     try {
       final textContent = await rootBundle.loadString(textAssetPath);
-      final xmlContent = await rootBundle.loadString(metadataAssetPath);
+      final pageMapContent = await rootBundle.loadString(pageMapAssetPath);
 
       final rows = _parseText(textContent);
-      final starts = _parsePages(xmlContent);
+      final starts = _parsePages(pageMapContent);
       final ayahs = _assignPages(rows, starts);
 
       final byPage = <int, List<Ayah>>{};
@@ -156,24 +159,34 @@ class QuranRepository {
     return rows;
   }
 
-  /// يقرأ بيانات الصفحات من ملف Tanzil Metadata
-  static List<_PageStart> _parsePages(String xml) {
+  /// يقرأ بدايات الصفحات من خريطة الطبعة المعتمدة للمصحف المصوّر.
+  static List<_PageStart> _parsePages(String json) {
+    final decoded = jsonDecode(json);
+    if (decoded is! List) {
+      throw const FormatException('ملف خريطة صفحات المصحف غير صالح');
+    }
+
     final starts = <_PageStart>[];
-    for (final match in _pageTag.allMatches(xml)) {
+    for (final raw in decoded) {
+      if (raw is! Map<String, dynamic> ||
+          raw['page'] is! int ||
+          raw['surah'] is! int ||
+          raw['aya'] is! int) {
+        throw const FormatException('بيانات بداية صفحة غير مكتملة');
+      }
       starts.add(_PageStart(
-        int.parse(match.group(1)!),
-        int.parse(match.group(2)!),
-        int.parse(match.group(3)!),
+        raw['page'] as int,
+        raw['surah'] as int,
+        raw['aya'] as int,
       ));
     }
 
     if (starts.length != pageCount) {
       throw StateError(
-        'عدد بيانات الصفحات ${starts.length} والمتوقع $pageCount',
+        'عدد بدايات الصفحات ${starts.length} والمتوقع $pageCount',
       );
     }
 
-    starts.sort((a, b) => a.page.compareTo(b.page));
     for (var i = 0; i < starts.length; i++) {
       final start = starts[i];
       if (start.page != i + 1) {
