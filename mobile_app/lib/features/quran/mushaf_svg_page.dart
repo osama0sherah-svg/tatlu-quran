@@ -36,7 +36,7 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
     final json = await rootBundle.loadString('$base.json');
 
     final viewBoxMatch = RegExp(
-      r'viewBox\s*=\s*["\']([^"\']+)["\']',
+      r'viewBox\s*=\s*"([^"]+)"',
     ).firstMatch(svg);
     if (viewBoxMatch == null) {
       throw const FormatException('مساحة رسم صفحة المصحف غير موجودة');
