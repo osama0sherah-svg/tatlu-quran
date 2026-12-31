@@ -217,6 +217,8 @@ class _MushafPageState extends State<MushafPage> {
       pageNumber: pageNumber,
       expectedAyahs: _repository.ayahsOfPage(pageNumber),
       fallback: fallback,
+      isDark: isDark,
+      zoom: (_fontSize / 21).clamp(0.8, 1.6).toDouble(),
       onAyahTap: (surah, number) {
         final ayah = _repository.ayahByReference(surah, number);
         if (ayah != null && mounted) {
@@ -250,12 +252,12 @@ class _MushafPageState extends State<MushafPage> {
             actions: [
               IconButton(
                 tooltip: 'تصغير الخط',
-                onPressed: () => setState(() => _changeFont(-1)),
+                onPressed: () => _changeFont(-1),
                 icon: const Icon(Icons.text_decrease),
               ),
               IconButton(
                 tooltip: 'تكبير الخط',
-                onPressed: () => setState(() => _changeFont(1)),
+                onPressed: () => _changeFont(1),
                 icon: const Icon(Icons.text_increase),
               ),
               IconButton(
