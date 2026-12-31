@@ -13,7 +13,9 @@ import 'ayah_sheet.dart';
 import 'mushaf_page_image_view.dart';
 
 class MushafPage extends StatefulWidget {
-  const MushafPage({super.key});
+  const MushafPage({super.key, this.initialPage});
+
+  final int? initialPage;
   static const int totalPages = 604;
   @override
   State<MushafPage> createState() => _MushafPageState();
@@ -35,7 +37,9 @@ class _MushafPageState extends State<MushafPage> {
   @override
   void initState() {
     super.initState();
-    _currentPage = LastReadingStore.page;
+    _currentPage = (widget.initialPage ?? LastReadingStore.page)
+        .clamp(1, MushafPage.totalPages)
+        .toInt();
     _fontSize = LastReadingStore.fontSize.clamp(16, 32).toDouble();
     _controller = PageController(initialPage: _currentPage - 1);
     _loading = _load();
