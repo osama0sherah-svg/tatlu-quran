@@ -42,6 +42,7 @@ class _MushafPageState extends State<MushafPage> {
         .toInt();
     _fontSize = LastReadingStore.fontSize.clamp(16, 32).toDouble();
     _controller = PageController(initialPage: _currentPage - 1);
+    unawaited(LastReadingStore.savePage(_currentPage));
     _loading = _load();
   }
 
