@@ -18,6 +18,7 @@ class _RecitersPageState extends State<RecitersPage> {
   final TextEditingController _searchController = TextEditingController();
   bool _searching = false;
   String _query = '';
+  String _rewayahFilter = 'الكل';
 
   @override
   void dispose() {
@@ -96,46 +97,101 @@ class _RecitersPageState extends State<RecitersPage> {
             return const Center(child: CircularProgressIndicator());
           }
           final allReciters = snapshot.data ?? const <Reciter>[];
+          final rewayahOptions = allReciters
+              .map((item) => item.rewayah.trim())
+              .where((item) => item.isNotEmpty)
+              .toSet()
+              .toList()
+            ..sort();
+          final selectedRewayah = rewayahOptions.contains(_rewayahFilter)
+              ? _rewayahFilter
+              : 'الكل';
+          final byRewayah = selectedRewayah == 'الكل'
+              ? allReciters
+              : allReciters
+                  .where((item) => item.rewayah.trim() == selectedRewayah)
+                  .toList(growable: false);
           final query = _normalize(_query);
           final reciters = query.isEmpty
-              ? allReciters
-              : allReciters.where((reciter) {
+              ? byRewayah
+              : byRewayah.where((reciter) {
                   return _normalize(reciter.name).contains(query) ||
                       _normalize(reciter.rewayah).contains(query);
                 }).toList(growable: false);
           if (reciters.isEmpty) {
             return _message(
-              query.isNotEmpty
-                  ? 'لا توجد نتائج مطابقة لاسم القارئ.'
+              query.isNotEmpty || selectedRewayah != 'الكل'
+                  ? 'لا توجد نتائج مطابقة للفلاتر الحالية.'
                   : widget.surah == null
                       ? 'لا توجد قائمة قراء محفوظة بعد. اتصل بالإنترنت لتحديث القائمة.'
                       : 'لا تتوفر تلاوات لهذه السورة في القائمة الحالية.',
               action: _refresh,
             );
           }
-          return ListView.separated(
-            itemCount: reciters.length,
-            separatorBuilder: (context, index) => const Divider(height: 1),
-            itemBuilder: (context, i) {
-              final reciter = reciters[i];
-              final isSelected =
-                  ReciterCatalog.selected.value?.id == reciter.id;
-              return ListTile(
-                leading: const CircleAvatar(
-                  child: Icon(Icons.person_outline),
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 4),
+                child: Row(
+                  children: [
+                    const Text('الرواية:'),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButton<String>(
+                        isExpanded: true,
+                        value: selectedRewayah,
+                        items: [
+                          'الكل',
+                          ...rewayahOptions,
+                        ].map((value) {
+                          return DropdownMenuItem<String>(
+                            value: value,
+                            child: Text(
+                              value,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          );
+                        }).toList(),
+                        onChanged: (value) {
+                          if (value == null) return;
+                          setState(() => _rewayahFilter = value);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-                title: Text(reciter.name),
-                subtitle: reciter.rewayah.isEmpty
-                    ? null
-                    : Text(reciter.rewayah),
-                trailing: isSelected ? const Icon(Icons.check) : null,
-                onTap: () async {
-                  await ReciterCatalog.setSelected(reciter);
-                  if (!context.mounted) return;
-                  Navigator.pop(context, reciter);
-                },
-              );
-            },
+              ),
+              Expanded(
+                child: ListView.separated(
+                  itemCount: reciters.length,
+                  separatorBuilder: (context, index) =>
+                      const Divider(height: 1),
+                  itemBuilder: (context, i) {
+                    final reciter = reciters[i];
+                    final isSelected =
+                        ReciterCatalog.selected.value?.id == reciter.id;
+                    final details = <String>[];
+                    if (reciter.rewayah.trim().isNotEmpty) {
+                      details.add(reciter.rewayah.trim());
+                    }
+                    details.add('${reciter.availableSurahCount} سورة');
+                    return ListTile(
+                      leading: const CircleAvatar(
+                        child: Icon(Icons.person_outline),
+                      ),
+                      title: Text(reciter.name),
+                      subtitle: Text(details.join(' • ')),
+                      trailing: isSelected ? const Icon(Icons.check) : null,
+                      onTap: () async {
+                        await ReciterCatalog.setSelected(reciter);
+                        if (!context.mounted) return;
+                        Navigator.pop(context, reciter);
+                      },
+                    );
+                  },
+                ),
+              ),
+            ],
           );
         },
       ),
