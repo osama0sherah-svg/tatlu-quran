@@ -3,6 +3,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:tatlu_quran/core/khatma/khatma_index.dart';
 
 String fixture() {
+  final suras = List<String>.generate(
+    114,
+    (i) => '<sura index="${i + 1}" ayas="604" />',
+  ).join('\\n');
   final pages = List<String>.generate(
     604,
     (i) => '<page index="${i + 1}" sura="1" aya="${(i * 10) + 1}" />',
@@ -11,7 +15,7 @@ String fixture() {
     240,
     (i) => '<quarter index="${i + 1}" sura="1" aya="${i + 1}" />',
   ).join('\n');
-  return '<quran><pages>$pages</pages><quarters>$quarters</quarters></quran>';
+  return '<quran><suras>$suras</suras><pages>$pages</pages><quarters>$quarters</quarters></quran>';
 }
 
 void main() {
