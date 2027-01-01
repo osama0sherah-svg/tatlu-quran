@@ -26,27 +26,15 @@ class _AudioDownloadsPageState extends State<AudioDownloadsPage> {
   }
 
   Future<void> _play(DownloadedSurah item) async {
-    final reciters = await ReciterCatalog.load();
-    Reciter? reciter;
-    for (final candidate in reciters) {
-      if (candidate.id == item.reciterId) {
-        reciter = candidate;
-        break;
-      }
-    }
-    // قد لا يعود القارئ موجودًا في الدليل بعد تحديثه أو عند انقطاع الإنترنت.
-    // الملف المحلي يحمل بيانات كافية لفتح مشغل مستقل لهذه السورة.
-    final localReciter = reciter ??
-        Reciter(
-          id: item.reciterId,
-          name: item.reciterName,
-          base: '',
-          pattern: '',
-          surahList: {item.surah},
-        );
-    if (reciter != null) {
-      await ReciterCatalog.setSelected(reciter);
-    }
+    // لا نطلب دليل القراء أو الإنترنت عند فتح ملف محمّل؛ بيانات السجل
+    // المحلي تكفي لتهيئة المشغل وتشغيل الملف مباشرة.
+    final localReciter = Reciter(
+      id: item.reciterId,
+      name: item.reciterName,
+      base: '',
+      pattern: '',
+      surahList: {item.surah},
+    );
     if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SurahPlayerPage(
