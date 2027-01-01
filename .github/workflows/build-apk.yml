@@ -3,7 +3,7 @@ name: Build TATLU Lightweight Test APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/quran-data-validation]
+    branches: [main, fix/quran-data-validation, redesign/tatlu-v2]
   pull_request:
     branches: [main]
 
@@ -71,7 +71,7 @@ jobs:
             let deleted = 0;
             while (true) {
               const response = await github.rest.actions.listArtifactsForRepo({
-                owner, repo, per_page: 100, page
+                owner, repo, name: 'TATLU-Android-arm64-release', per_page: 100, page
               });
               const artifacts = response.data.artifacts;
               if (artifacts.length === 0) break;
