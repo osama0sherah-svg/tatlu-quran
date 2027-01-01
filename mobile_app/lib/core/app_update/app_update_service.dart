@@ -38,7 +38,8 @@ class AppUpdateService {
           .select('value,is_public')
           .eq('key', settingKey)
           .eq('is_public', true)
-          .maybeSingle();
+          .maybeSingle()
+          .timeout(const Duration(seconds: 4));
 
       if (row == null || row['is_public'] != true) return null;
       final value = row['value'];
