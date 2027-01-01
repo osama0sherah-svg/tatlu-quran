@@ -10,12 +10,16 @@ class AdhkarItem {
     required this.quranRef,
     required this.narrator,
     required this.source,
+    this.repeatCount = 1,
+    this.isOpenCounter = false,
   });
 
   final String? text;
   final String? quranRef;
   final String? narrator;
   final String source;
+  final int repeatCount;
+  final bool isOpenCounter;
 
   bool get isQuran => quranRef != null && quranRef!.isNotEmpty;
 
@@ -25,7 +29,40 @@ class AdhkarItem {
       quranRef: json['quranRef'] as String?,
       narrator: json['narrator'] as String?,
       source: json['source'] as String? ?? '',
+      repeatCount: (json['repeatCount'] as num?)?.toInt().clamp(1, 999).toInt() ?? 1,
+      isOpenCounter: json['isOpenCounter'] as bool? ?? false,
     );
+  }
+
+  void validate(String section, int index) {
+    final hasText = text != null && text!.trim().isNotEmpty;
+    final hasQuranRef = quranRef != null && quranRef!.trim().isNotEmpty;
+    if (hasText == hasQuranRef) {
+      throw FormatException(
+        'يجب أن يحتوي الذكر على نص أو مرجع قرآني واحد فقط: $section[$index]',
+      );
+    }
+    if (source.trim().isEmpty) {
+      throw FormatException('مصدر الذكر غير محدد: $section[$index]');
+    }
+    if (repeatCount < 1 || repeatCount > 999) {
+      throw FormatException('عدد التكرار غير صالح: $section[$index]');
+    }
+    if (hasQuranRef) {
+      final match = RegExp(
+        r'^([1-9][0-9]{0,2}):([1-9][0-9]{0,2})(?:-([1-9][0-9]{0,2}))?$').firstMatch(
+        quranRef!.trim(),
+      );
+      if (match == null) {
+        throw FormatException('مرجع قرآني غير صالح: $section[$index]');
+      }
+      final surah = int.parse(match.group(1)!);
+      final first = int.parse(match.group(2)!);
+      final last = int.parse(match.group(3) ?? match.group(2)!);
+      if (surah > 114 || first > last || last > 286) {
+        throw FormatException('نطاق المرجع القرآني غير صالح: $section[$index]');
+      }
+    }
   }
 
   String resolveText(QuranRepository quran) {
@@ -52,12 +89,87 @@ class AdhkarItem {
 }
 
 class AdhkarCollection {
-  const AdhkarCollection(
-      {required this.name, required this.morning, required this.evening});
+  const AdhkarCollection({
+    required this.name,
+    required this.morning,
+    required this.evening,
+    this.afterPrayer = const [],
+    this.sleep = const [],
+    this.waking = const [],
+    this.homeEntry = const [],
+    this.homeExit = const [],
+    this.mosqueEntry = const [],
+    this.mosqueExit = const [],
+    this.food = const [],
+    this.wudu = const [],
+    this.toiletEntry = const [],
+    this.toiletExit = const [],
+    this.quranDuas = const [],
+    this.tasbih = const [],
+  });
 
   final String name;
   final List<AdhkarItem> morning;
   final List<AdhkarItem> evening;
+  final List<AdhkarItem> afterPrayer;
+  final List<AdhkarItem> sleep;
+  final List<AdhkarItem> waking;
+  final List<AdhkarItem> homeEntry;
+  final List<AdhkarItem> homeExit;
+  final List<AdhkarItem> mosqueEntry;
+  final List<AdhkarItem> mosqueExit;
+  final List<AdhkarItem> food;
+  final List<AdhkarItem> wudu;
+  final List<AdhkarItem> toiletEntry;
+  final List<AdhkarItem> toiletExit;
+  final List<AdhkarItem> quranDuas;
+  final List<AdhkarItem> tasbih;
+
+  List<AdhkarItem> get allItems => [
+        ...morning,
+        ...evening,
+        ...afterPrayer,
+        ...sleep,
+        ...waking,
+        ...homeEntry,
+        ...homeExit,
+        ...mosqueEntry,
+        ...mosqueExit,
+        ...food,
+        ...wudu,
+        ...toiletEntry,
+        ...toiletExit,
+        ...quranDuas,
+        ...tasbih,
+      ];
+
+  void validate() {
+    if (name.trim().isEmpty || (morning.isEmpty && evening.isEmpty)) {
+      throw const FormatException('ملف الأذكار لا يحتوي على أقسام أساسية صالحة');
+    }
+    final sections = <String, List<AdhkarItem>>{
+      'morning': morning,
+      'evening': evening,
+      'afterPrayer': afterPrayer,
+      'sleep': sleep,
+      'waking': waking,
+      'homeEntry': homeEntry,
+      'homeExit': homeExit,
+      'mosqueEntry': mosqueEntry,
+      'mosqueExit': mosqueExit,
+      'food': food,
+      'wudu': wudu,
+      'toiletEntry': toiletEntry,
+      'toiletExit': toiletExit,
+      'quranDuas': quranDuas,
+      'tasbih': tasbih,
+    };
+    for (final entry in sections.entries) {
+      for (var i = 0; i < entry.value.length; i++) {
+        entry.value[i].validate(entry.key, i);
+      }
+    }
+  }
 
   factory AdhkarCollection.fromJson(Map<String, dynamic> json) {
     List<AdhkarItem> parse(String key) {
@@ -73,6 +185,19 @@ class AdhkarCollection {
       name: json['name'] as String? ?? 'الأذكار',
       morning: parse('morning'),
       evening: parse('evening'),
+      afterPrayer: parse('afterPrayer'),
+      sleep: parse('sleep'),
+      waking: parse('waking'),
+      homeEntry: parse('homeEntry'),
+      homeExit: parse('homeExit'),
+      mosqueEntry: parse('mosqueEntry'),
+      mosqueExit: parse('mosqueExit'),
+      food: parse('food'),
+      wudu: parse('wudu'),
+      toiletEntry: parse('toiletEntry'),
+      toiletExit: parse('toiletExit'),
+      quranDuas: parse('quranDuas'),
+      tasbih: parse('tasbih'),
     );
   }
 }
@@ -93,9 +218,7 @@ class AdhkarRepository {
       throw const FormatException('ملف الأذكار ليس بصيغة JSON صحيحة');
     }
     final result = AdhkarCollection.fromJson(decoded);
-    if (result.morning.isEmpty && result.evening.isEmpty) {
-      throw const FormatException('ملف الأذكار لا يحتوي على أذكار');
-    }
+    result.validate();
     _cache = result;
     return result;
   }

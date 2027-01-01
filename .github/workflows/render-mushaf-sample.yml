@@ -1,0 +1,63 @@
+name: Render Official Mushaf Sample Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/quran-data-validation]
+    paths:
+      - '.github/workflows/render-mushaf-sample.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  render-samples:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and verify official archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip" \
+            --output mushaf-hafs-ai.zip
+          echo "C2FA8D93A7C4F689B58EB32756E1AE56CD1B7CE4826F63E09723BE8B092224FB  mushaf-hafs-ai.zip" | sha256sum --check
+          unzip -q mushaf-hafs-ai.zip \
+            '1441-mushaf-hafs-ai/001___Hafs39__DM.ai' \
+            '1441-mushaf-hafs-ai/002___Hafs39__DM.ai' \
+            -d mushaf-source
+      - name: Install PDF renderers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ghostscript poppler-utils imagemagick
+      - name: Render and inspect first two pages
+        shell: bash
+        run: |
+          set +e
+          mkdir -p preview
+          for PAGE in 001 002; do
+            SOURCE="$GITHUB_WORKSPACE/mushaf-source/1441-mushaf-hafs-ai/${PAGE}___Hafs39__DM.ai"
+            if [ ! -f "$SOURCE" ]; then
+              echo "missing_source_${PAGE}=1" >> preview/render-status.txt
+              continue
+            fi
+            file "$SOURCE" > "preview/source-${PAGE}.txt" 2>&1
+            pdfinfo "$SOURCE" > "preview/pdfinfo-${PAGE}.txt" 2>&1
+            pdftocairo -png -r 180 -f 1 -l 1 "$SOURCE" "preview/poppler-${PAGE}"
+            echo "pdftocairo_${PAGE}_exit=$?" >> preview/render-status.txt
+            cp "$SOURCE" "/tmp/mushaf-${PAGE}.pdf"
+            gs -dBATCH -dNOPAUSE -sDEVICE=png16m -r180 \
+              -sOutputFile="$GITHUB_WORKSPACE/preview/ghostscript-${PAGE}.png" \
+              "/tmp/mushaf-${PAGE}.pdf" > "preview/ghostscript-${PAGE}.log" 2>&1
+            echo "ghostscript_${PAGE}_exit=$?" >> preview/render-status.txt
+          done
+          identify preview/*.png > preview/image-dimensions-and-colors.txt 2>&1
+          ls -lah preview > preview/file-list.txt
+      - name: Upload two-page rendering comparison
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-mushaf-first-two-pages
+          path: preview/
+          if-no-files-found: warn
+          retention-days: 14

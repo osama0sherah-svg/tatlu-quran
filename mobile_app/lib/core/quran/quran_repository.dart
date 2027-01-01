@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/services.dart';
 
 /// آية واحدة من القرآن الكريم (رواية حفص عن عاصم، الرسم العثماني).
@@ -27,6 +29,7 @@ class _PageStart {
 class QuranRepository {
   static const String textAssetPath = 'assets/quran/quran-uthmani.txt';
   static const String metadataAssetPath = 'assets/quran/quran-data.xml';
+  static const String pageMapAssetPath = 'assets/mushaf/pages/page-map.json';
   static const String attribution =
       'Tanzil Project - https://tanzil.net - Creative Commons Attribution 3.0';
 
@@ -37,10 +40,6 @@ class QuranRepository {
   static Map<int, List<Ayah>> _byPage = {};
   static Map<int, List<Ayah>> _bySurah = {};
   static Future<List<Ayah>>? _pending;
-
-  static final RegExp _pageTag = RegExp(
-    r'<page\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"',
-  );
 
   bool get isImported => _ayahs != null;
 
@@ -54,13 +53,20 @@ class QuranRepository {
 
   List<Ayah> ayahsOfSurah(int surah) => _bySurah[surah] ?? const [];
 
+  Ayah? ayahByReference(int surah, int number) {
+    for (final ayah in ayahsOfSurah(surah)) {
+      if (ayah.number == number) return ayah;
+    }
+    return null;
+  }
+
   Future<List<Ayah>> _load() async {
     try {
       final textContent = await rootBundle.loadString(textAssetPath);
-      final xmlContent = await rootBundle.loadString(metadataAssetPath);
+      final pageMapContent = await rootBundle.loadString(pageMapAssetPath);
 
       final rows = _parseText(textContent);
-      final starts = _parsePages(xmlContent);
+      final starts = _parsePages(pageMapContent);
       final ayahs = _assignPages(rows, starts);
 
       final byPage = <int, List<Ayah>>{};
@@ -70,9 +76,13 @@ class QuranRepository {
         bySurah.putIfAbsent(ayah.surah, () => []).add(ayah);
       }
 
-      if (byPage.length != pageCount) {
+      // لا يكفي أن يكون عدد مفاتيح الصفحات 604؛ يجب أن تكون
+      // جميع الصفحات من 1 إلى 604 موجودة بلا فجوات.
+      final expectedPages = List<int>.generate(pageCount, (i) => i + 1);
+      if (byPage.length != pageCount ||
+          expectedPages.any((page) => !byPage.containsKey(page))) {
         throw StateError(
-          'عدد الصفحات الموزعة ${byPage.length} والمتوقع $pageCount',
+          'توزيع الصفحات غير مكتمل: وُجدت ${byPage.length} صفحة من أصل $pageCount',
         );
       }
 
@@ -111,11 +121,30 @@ class QuranRepository {
         throw FormatException('رقم غير صالح في ملف القرآن: $line');
       }
 
-      rows.add((
-        surah: surah,
-        number: number,
-        text: line.substring(second + 1),
-      ));
+      final text = line.substring(second + 1);
+      if (surah < 1 || surah > 114 || number < 1 || text.trim().isEmpty) {
+        throw FormatException('بيانات آية غير صالحة في السطر: $line');
+      }
+
+      // يمنع فقدان آية أو تكرارها أو تبديل ترتيب السور والآيات.
+      if (rows.isEmpty) {
+        if (surah != 1 || number != 1) {
+          throw const FormatException('يجب أن يبدأ النص بالسورة 1 والآية 1');
+        }
+      } else {
+        final previous = rows.last;
+        final isNextAyah =
+            surah == previous.surah && number == previous.number + 1;
+        final isNextSurah =
+            surah == previous.surah + 1 && number == 1;
+        if (!isNextAyah && !isNextSurah) {
+          throw FormatException(
+            'انقطاع أو تكرار في تسلسل الآيات عند $surah:$number',
+          );
+        }
+      }
+
+      rows.add((surah: surah, number: number, text: text));
     }
 
     if (rows.length != ayahCount) {
@@ -126,24 +155,47 @@ class QuranRepository {
     return rows;
   }
 
-  /// يقرأ بيانات الصفحات من ملف Tanzil Metadata
-  static List<_PageStart> _parsePages(String xml) {
+  /// يقرأ بدايات الصفحات من خريطة الطبعة المعتمدة للمصحف المصوّر.
+  static List<_PageStart> _parsePages(String json) {
+    final decoded = jsonDecode(json);
+    if (decoded is! List) {
+      throw const FormatException('ملف خريطة صفحات المصحف غير صالح');
+    }
+
     final starts = <_PageStart>[];
-    for (final match in _pageTag.allMatches(xml)) {
+    for (final raw in decoded) {
+      if (raw is! Map<String, dynamic> ||
+          raw['page'] is! int ||
+          raw['surah'] is! int ||
+          raw['aya'] is! int) {
+        throw const FormatException('بيانات بداية صفحة غير مكتملة');
+      }
       starts.add(_PageStart(
-        int.parse(match.group(1)!),
-        int.parse(match.group(2)!),
-        int.parse(match.group(3)!),
+        raw['page'] as int,
+        raw['surah'] as int,
+        raw['aya'] as int,
       ));
     }
 
     if (starts.length != pageCount) {
       throw StateError(
-        'عدد بيانات الصفحات ${starts.length} والمتوقع $pageCount',
+        'عدد بدايات الصفحات ${starts.length} والمتوقع $pageCount',
       );
     }
 
-    starts.sort((a, b) => a.page.compareTo(b.page));
+    for (var i = 0; i < starts.length; i++) {
+      final start = starts[i];
+      if (start.page != i + 1) {
+        throw StateError('ترقيم الصفحات غير متصل عند الصفحة ${i + 1}');
+      }
+      if (start.surah < 1 || start.surah > 114 || start.aya < 1) {
+        throw StateError('موضع بداية غير صالح للصفحة ${start.page}');
+      }
+      if (i > 0 && !_isAtOrBefore(starts[i - 1], start.surah, start.aya)) {
+        throw StateError('ترتيب بدايات الصفحات غير صحيح عند الصفحة ${start.page}');
+      }
+    }
+
     final first = starts.first;
     if (first.page != 1 || first.surah != 1 || first.aya != 1) {
       throw StateError('الصفحة الأولى يجب أن تبدأ بالفاتحة 1:1');
@@ -157,8 +209,17 @@ class QuranRepository {
     List<_PageStart> starts,
   ) {
     final result = <Ayah>[];
-    var p = 0;
+    final availablePositions =
+        rows.map((row) => '${row.surah}:${row.number}').toSet();
+    for (final start in starts) {
+      if (!availablePositions.contains('${start.surah}:${start.aya}')) {
+        throw StateError(
+          'بداية الصفحة ${start.page} تشير إلى آية غير موجودة: ${start.surah}:${start.aya}',
+        );
+      }
+    }
 
+    var p = 0;
     for (final row in rows) {
       while (p + 1 < starts.length &&
           _isAtOrBefore(starts[p + 1], row.surah, row.number)) {

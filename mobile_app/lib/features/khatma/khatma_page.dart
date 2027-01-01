@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/quran/last_reading_store.dart';
 import '../../core/storage/local_store.dart';
+import '../quran/mushaf_page.dart';
 
 class KhatmaPage extends StatefulWidget {
   const KhatmaPage({super.key});
@@ -17,10 +19,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
   static const String _startDateKey = 'khatma_start_date_v1';
   static const String _targetDaysKey = 'khatma_target_days_v1';
 
-  final TextEditingController _pageController = TextEditingController();
   late DateTime _startDate;
   late int _targetDays;
   late int _lastPage;
+  bool _wirdReadyToComplete = false;
 
   @override
   void initState() {
@@ -28,12 +30,6 @@ class _KhatmaPageState extends State<KhatmaPage> {
     _lastPage = _loadLastPage();
     _targetDays = _loadTargetDays();
     _startDate = _loadStartDate();
-  }
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
   }
 
   // ---------- الحفظ والتحميل ----------
@@ -59,6 +55,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
     // أول مرة: نسجّل تاريخ البداية حتى لا يتغير مع كل فتح للتطبيق.
     final now = DateTime.now();
     LocalStore.setString(_startDateKey, now.toIso8601String());
+    LocalStore.setString('khatma_updated_at_v1', now.toUtc().toIso8601String());
     return now;
   }
 
@@ -66,6 +63,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
     LocalStore.setInt(_lastPageKey, _lastPage);
     LocalStore.setInt(_targetDaysKey, _targetDays);
     LocalStore.setString(_startDateKey, _startDate.toIso8601String());
+    LocalStore.setString(
+      'khatma_updated_at_v1',
+      DateTime.now().toUtc().toIso8601String(),
+    );
   }
 
   // ---------- الحساب ----------
@@ -102,31 +103,28 @@ class _KhatmaPageState extends State<KhatmaPage> {
     _persist();
   }
 
-  int? _parsePage(String input) {
-    const arabicDigits = '٠١٢٣٤٥٦٧٨٩';
-    final buffer = StringBuffer();
-    for (final ch in input.trim().split('')) {
-      final index = arabicDigits.indexOf(ch);
-      buffer.write(index >= 0 ? index.toString() : ch);
+  Future<void> _openTodayWird() async {
+    if (_finished || _wirdReadyToComplete) return;
+    final savedPage = LastReadingStore.page;
+    final startPage = savedPage >= _todayFrom && savedPage <= _todayTo
+        ? savedPage
+        : _todayFrom;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => MushafPage(initialPage: startPage, maxPage: _todayTo),
+      ),
+    );
+    if (!mounted) return;
+    if (LastReadingStore.page >= _todayTo) {
+      setState(() => _wirdReadyToComplete = true);
     }
-    return int.tryParse(buffer.toString());
   }
 
-  void _saveFromField() {
-    final page = _parsePage(_pageController.text);
-    if (page == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اكتب رقم صفحة صحيحًا بين 1 و 604')),
-      );
-      return;
-    }
-    _setLastPage(page);
-    _pageController.clear();
-    FocusScope.of(context).unfocus();
-  }
-
-  void _markTodayDone() {
-    _setLastPage(_lastPage + _pagesPerDay);
+  void _completeWird() {
+    if (!_wirdReadyToComplete || _finished) return;
+    final completedThrough = _todayTo;
+    _setLastPage(completedThrough);
+    setState(() => _wirdReadyToComplete = false);
   }
 
   void _setDuration(int days) {
@@ -264,10 +262,24 @@ class _KhatmaPageState extends State<KhatmaPage> {
                         : 'من صفحة $_todayFrom إلى صفحة $_todayTo',
                   ),
                   const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _finished ? null : _markTodayDone,
-                    child: const Text('أنهيت ورد اليوم'),
+                  FilledButton.icon(
+                    onPressed: _finished || _wirdReadyToComplete
+                        ? null
+                        : _openTodayWird,
+                    icon: const Icon(Icons.menu_book_rounded),
+                    label: Text(
+                      _lastPage == 0
+                          ? 'اقرأ الورد اليومي'
+                          : 'اقرأ الورد التالي',
+                    ),
                   ),
+                  if (_wirdReadyToComplete) ...[
+                    const SizedBox(height: 8),
+                    FilledButton.tonal(
+                      onPressed: _completeWird,
+                      child: const Text('أتممت الورد'),
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -288,36 +300,6 @@ class _KhatmaPageState extends State<KhatmaPage> {
                     style: theme.textTheme.bodyLarge?.copyWith(
                       color: statusColor,
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'تسجيل الصفحة الحالية',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  const SizedBox(height: 8),
-                  TextField(
-                    controller: _pageController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم آخر صفحة وصلت إليها',
-                      border: OutlineInputBorder(),
-                    ),
-                    onSubmitted: (_) => _saveFromField(),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton(
-                    onPressed: _saveFromField,
-                    child: const Text('حفظ'),
                   ),
                 ],
               ),

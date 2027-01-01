@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../account/account_page.dart';
+import 'announcements_page.dart';
+import '../khatma/daily_reminder_page.dart';
+import '../audio/audio_downloads_page.dart';
 import '../settings/settings_page.dart';
 import 'about_page.dart';
 
@@ -73,6 +77,87 @@ class MoreTabPage extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         _Section(
+          title: 'التلاوات',
+          subtitle: 'إدارة السور المحمّلة والاستماع دون إنترنت',
+          icon: Icons.headphones_outlined,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'التلاوات المحمّلة',
+              subtitle: 'تشغيل أو حذف الملفات الصوتية المحفوظة',
+              icon: Icons.download_for_offline_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AudioDownloadsPage(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'الورد اليومي',
+          subtitle: 'متابعة الختمة وضبط موعد التذكير',
+          icon: Icons.auto_stories_outlined,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'تذكير الورد اليومي',
+              subtitle: 'تنبيه محلي في الوقت الذي تختاره',
+              icon: Icons.notifications_active_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DailyReminderPage(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Section(
+          title: 'إعلانات تَتْلُو',
+          subtitle: 'آخر التنبيهات والإعلانات داخل التطبيق',
+          icon: Icons.campaign_outlined,
+          cardColor: cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'إعلانات التطبيق',
+              subtitle: 'عرض الرسائل المنشورة من الإدارة',
+              icon: Icons.notifications_none_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AnnouncementsPage(),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        _Section(
           title: 'الحساب',
           subtitle: 'تسجيل الدخول والمزامنة',
           icon: Icons.person_outline,
@@ -88,7 +173,13 @@ class MoreTabPage extends StatelessWidget {
               textColor: textColor,
               secondaryColor: secondaryColor,
               accent: accent,
-              onTap: () => _showSoon(context, 'الحساب والدخول'),
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AccountPage(),
+                  ),
+                );
+              },
             ),
           ],
         ),
@@ -150,11 +241,6 @@ class MoreTabPage extends StatelessWidget {
     );
   }
 
-  void _showSoon(BuildContext context, String name) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name: قريبًا في المرحلة القادمة')),
-    );
-  }
 }
 
 class _Section extends StatelessWidget {

@@ -1,0 +1,178 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'reciter_catalog.dart';
+
+class DownloadedSurah {
+  const DownloadedSurah({
+    required this.reciterId,
+    required this.reciterName,
+    required this.surah,
+    required this.surahName,
+    required this.path,
+    required this.downloadedAt,
+    required this.bytes,
+  });
+
+  final String reciterId;
+  final String reciterName;
+  final int surah;
+  final String surahName;
+  final String path;
+  final DateTime downloadedAt;
+  final int bytes;
+
+  Map<String, dynamic> toJson() => {
+        'reciterId': reciterId,
+        'reciterName': reciterName,
+        'surah': surah,
+        'surahName': surahName,
+        'path': path,
+        'downloadedAt': downloadedAt.toIso8601String(),
+        'bytes': bytes,
+      };
+
+  factory DownloadedSurah.fromJson(Map<String, dynamic> json) {
+    return DownloadedSurah(
+      reciterId: json['reciterId'] as String,
+      reciterName: json['reciterName'] as String,
+      surah: json['surah'] as int,
+      surahName: json['surahName'] as String,
+      path: json['path'] as String,
+      downloadedAt: DateTime.parse(json['downloadedAt'] as String),
+      bytes: json['bytes'] as int? ?? 0,
+    );
+  }
+}
+
+/// يدير نسخ التلاوات المحفوظة داخل مساحة التطبيق الخاصة دون صلاحية تخزين عامة.
+class AudioDownloadStore {
+  AudioDownloadStore._();
+
+  static const String _indexKey = 'tatlu_audio_downloads_v1';
+  static const String _folderName = 'tatlu_audio';
+
+  static String _key(String reciterId, int surah) => '$reciterId:$surah';
+
+  static Future<Directory> _directory() async {
+    final root = await getApplicationDocumentsDirectory();
+    final directory = Directory('${root.path}/$_folderName');
+    if (!await directory.exists()) await directory.create(recursive: true);
+    return directory;
+  }
+
+  static Future<Map<String, DownloadedSurah>> _readIndex() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_indexKey);
+    if (raw == null || raw.isEmpty) return {};
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! List) return {};
+      final result = <String, DownloadedSurah>{};
+      for (final item in decoded) {
+        if (item is! Map<String, dynamic>) continue;
+        try {
+          final entry = DownloadedSurah.fromJson(item);
+          if (await File(entry.path).exists()) {
+            result[_key(entry.reciterId, entry.surah)] = entry;
+          }
+        } catch (_) {
+          // تجاهل سجل تالف أو ملف محذوف.
+        }
+      }
+      return result;
+    } catch (_) {
+      return {};
+    }
+  }
+
+  static Future<void> _writeIndex(Map<String, DownloadedSurah> entries) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _indexKey,
+      jsonEncode(entries.values.map((entry) => entry.toJson()).toList()),
+    );
+  }
+
+  static Future<File?> fileFor(String reciterId, int surah) async {
+    final entry = (await _readIndex())[_key(reciterId, surah)];
+    if (entry == null) return null;
+    final file = File(entry.path);
+    return await file.exists() ? file : null;
+  }
+
+  static Future<bool> isDownloaded(String reciterId, int surah) async {
+    return await fileFor(reciterId, surah) != null;
+  }
+
+  static Future<List<DownloadedSurah>> list() async {
+    final entries = await _readIndex();
+    final result = entries.values.toList()
+      ..sort((a, b) {
+        final surahOrder = a.surah.compareTo(b.surah);
+        return surahOrder != 0
+            ? surahOrder
+            : a.reciterName.compareTo(b.reciterName);
+      });
+    await _writeIndex(entries);
+    return result;
+  }
+
+  static Future<DownloadedSurah> download({
+    required Reciter reciter,
+    required int surah,
+    required String surahName,
+  }) async {
+    if (!reciter.hasSurah(surah)) {
+      throw StateError('السورة غير متاحة للقارئ المختار.');
+    }
+
+    final response = await http
+        .get(Uri.parse(reciter.surahUrl(surah)))
+        .timeout(const Duration(minutes: 4));
+    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+      throw HttpException('تعذر تنزيل ملف التلاوة (${response.statusCode}).');
+    }
+
+    final directory = await _directory();
+    final safeId = reciter.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    final file = File(
+      "${directory.path}/${safeId}_${surah.toString().padLeft(3, '0')}.mp3",
+    );
+    await file.writeAsBytes(response.bodyBytes, flush: true);
+
+    final entry = DownloadedSurah(
+      reciterId: reciter.id,
+      reciterName: reciter.name,
+      surah: surah,
+      surahName: surahName,
+      path: file.path,
+      downloadedAt: DateTime.now(),
+      bytes: response.bodyBytes.length,
+    );
+
+    final entries = await _readIndex();
+    entries[_key(reciter.id, surah)] = entry;
+    await _writeIndex(entries);
+    return entry;
+  }
+
+  static Future<void> remove(DownloadedSurah entry) async {
+    final file = File(entry.path);
+    if (await file.exists()) await file.delete();
+    final entries = await _readIndex();
+    entries.remove(_key(entry.reciterId, entry.surah));
+    await _writeIndex(entries);
+  }
+
+  static String formatBytes(int bytes) {
+    if (bytes < 1024 * 1024) {
+      return '${(bytes / 1024).toStringAsFixed(0)} كيلوبايت';
+    }
+    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} ميجابايت';
+  }
+}

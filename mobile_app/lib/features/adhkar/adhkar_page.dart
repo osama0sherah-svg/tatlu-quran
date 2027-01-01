@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/adhkar/adhkar_progress_store.dart';
@@ -11,18 +13,28 @@ class AdhkarPage extends StatefulWidget {
   State<AdhkarPage> createState() => _AdhkarPageState();
 }
 
-enum _AdhkarSection { morning, evening }
+enum _AdhkarSection { morning, evening, afterPrayer, sleep, waking, homeEntry, homeExit, mosqueEntry, mosqueExit, food, wudu, toiletEntry, toiletExit, quranDuas, tasbih }
 
 class _AdhkarPageState extends State<AdhkarPage> {
   final QuranRepository _quran = QuranRepository();
   late final Future<_LoadedAdhkar> _loading;
   _AdhkarSection _section = _AdhkarSection.morning;
   final Map<String, int> _progress = {};
+  bool _showingSections = true;
+  int _activeIndex = 0;
 
   @override
   void initState() {
     super.initState();
     _loading = _load();
+  }
+
+  @override
+  void dispose() {
+    for (final section in _AdhkarSection.values) {
+      unawaited(AdhkarProgressStore.reset(section.name));
+    }
+    super.dispose();
   }
 
   Future<_LoadedAdhkar> _load() async {
@@ -33,32 +45,200 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   void _loadProgress(AdhkarCollection collection) {
-    for (var i = 0; i < collection.morning.length; i++) {
-      _progress['morning:$i'] = AdhkarProgressStore.get('morning', i);
+    for (final section in _AdhkarSection.values) {
+      final items = _itemsForSection(collection, section);
+      for (var i = 0; i < items.length; i++) {
+        _progress['${section.name}:$i'] = AdhkarProgressStore.get(section.name, i);
+      }
     }
-    for (var i = 0; i < collection.evening.length; i++) {
-      _progress['evening:$i'] = AdhkarProgressStore.get('evening', i);
+  }
+
+  List<AdhkarItem> _itemsForSection(AdhkarCollection collection, _AdhkarSection section) {
+    switch (section) {
+      case _AdhkarSection.morning: return collection.morning;
+      case _AdhkarSection.evening: return collection.evening;
+      case _AdhkarSection.afterPrayer: return collection.afterPrayer;
+      case _AdhkarSection.sleep: return collection.sleep;
+      case _AdhkarSection.waking: return collection.waking;
+      case _AdhkarSection.homeEntry: return collection.homeEntry;
+      case _AdhkarSection.homeExit: return collection.homeExit;
+      case _AdhkarSection.mosqueEntry: return collection.mosqueEntry;
+      case _AdhkarSection.mosqueExit: return collection.mosqueExit;
+      case _AdhkarSection.food: return collection.food;
+      case _AdhkarSection.wudu: return collection.wudu;
+      case _AdhkarSection.toiletEntry: return collection.toiletEntry;
+      case _AdhkarSection.toiletExit: return collection.toiletExit;
+      case _AdhkarSection.quranDuas: return collection.quranDuas;
+      case _AdhkarSection.tasbih: return collection.tasbih;
     }
   }
 
   List<AdhkarItem> _items(AdhkarCollection collection) {
-    return _section == _AdhkarSection.morning
-        ? collection.morning
-        : collection.evening;
+    switch (_section) {
+      case _AdhkarSection.morning: return collection.morning;
+      case _AdhkarSection.evening: return collection.evening;
+      case _AdhkarSection.afterPrayer: return collection.afterPrayer;
+      case _AdhkarSection.sleep: return collection.sleep;
+      case _AdhkarSection.waking: return collection.waking;
+      case _AdhkarSection.homeEntry: return collection.homeEntry;
+      case _AdhkarSection.homeExit: return collection.homeExit;
+      case _AdhkarSection.mosqueEntry: return collection.mosqueEntry;
+      case _AdhkarSection.mosqueExit: return collection.mosqueExit;
+      case _AdhkarSection.food: return collection.food;
+      case _AdhkarSection.wudu: return collection.wudu;
+      case _AdhkarSection.toiletEntry: return collection.toiletEntry;
+      case _AdhkarSection.toiletExit: return collection.toiletExit;
+      case _AdhkarSection.quranDuas: return collection.quranDuas;
+      case _AdhkarSection.tasbih: return collection.tasbih;
+    }
   }
 
-  String get _sectionKey =>
-      _section == _AdhkarSection.morning ? 'morning' : 'evening';
+  String get _sectionKey => _section.name;
 
-  String get _sectionTitle =>
-      _section == _AdhkarSection.morning ? 'أذكار الصباح' : 'أذكار المساء';
+  String get _sectionTitle {
+    switch (_section) {
+      case _AdhkarSection.morning: return 'أذكار الصباح';
+      case _AdhkarSection.evening: return 'أذكار المساء';
+      case _AdhkarSection.afterPrayer: return 'أذكار بعد الصلاة';
+      case _AdhkarSection.sleep: return 'أذكار النوم';
+      case _AdhkarSection.waking: return 'أذكار الاستيقاظ';
+      case _AdhkarSection.homeEntry: return 'دخول المنزل';
+      case _AdhkarSection.homeExit: return 'الخروج من المنزل';
+      case _AdhkarSection.mosqueEntry: return 'دخول المسجد';
+      case _AdhkarSection.mosqueExit: return 'الخروج من المسجد';
+      case _AdhkarSection.food: return 'أذكار الطعام';
+      case _AdhkarSection.wudu: return 'ذكر الوضوء';
+      case _AdhkarSection.toiletEntry: return 'دخول الخلاء';
+      case _AdhkarSection.toiletExit: return 'الخروج من الخلاء';
+      case _AdhkarSection.quranDuas: return 'أدعية من القرآن الكريم';
+      case _AdhkarSection.tasbih: return 'التسبيح والاستغفار والصلاة على النبي ﷺ';
+    }
+  }
 
   int _count(int index) => _progress['$_sectionKey:$index'] ?? 0;
 
-  Future<void> _markDone(int index) async {
-    if (_count(index) >= 1) return;
-    setState(() => _progress['$_sectionKey:$index'] = 1);
-    await AdhkarProgressStore.set(_sectionKey, index, 1);
+  String _sectionLabel(_AdhkarSection section) {
+    switch (section) {
+      case _AdhkarSection.morning: return 'الصباح';
+      case _AdhkarSection.evening: return 'المساء';
+      case _AdhkarSection.afterPrayer: return 'بعد الصلاة';
+      case _AdhkarSection.sleep: return 'النوم';
+      case _AdhkarSection.waking: return 'الاستيقاظ';
+      case _AdhkarSection.homeEntry: return 'دخول المنزل';
+      case _AdhkarSection.homeExit: return 'الخروج من المنزل';
+      case _AdhkarSection.mosqueEntry: return 'دخول المسجد';
+      case _AdhkarSection.mosqueExit: return 'الخروج من المسجد';
+      case _AdhkarSection.food: return 'الطعام';
+      case _AdhkarSection.wudu: return 'الوضوء';
+      case _AdhkarSection.toiletEntry: return 'دخول الخلاء';
+      case _AdhkarSection.toiletExit: return 'الخروج من الخلاء';
+      case _AdhkarSection.quranDuas: return 'أدعية قرآنية';
+      case _AdhkarSection.tasbih: return 'التسبيح والذكر';
+    }
+  }
+
+  IconData _sectionIcon(_AdhkarSection section) {
+    switch (section) {
+      case _AdhkarSection.morning: return Icons.wb_sunny_outlined;
+      case _AdhkarSection.evening: return Icons.nightlight_outlined;
+      case _AdhkarSection.afterPrayer: return Icons.self_improvement_outlined;
+      case _AdhkarSection.sleep: return Icons.bedtime_outlined;
+      case _AdhkarSection.waking: return Icons.wb_twilight_outlined;
+      case _AdhkarSection.homeEntry: return Icons.login;
+      case _AdhkarSection.homeExit: return Icons.logout;
+      case _AdhkarSection.mosqueEntry: return Icons.account_balance_outlined;
+      case _AdhkarSection.mosqueExit: return Icons.door_front_door_outlined;
+      case _AdhkarSection.food: return Icons.restaurant_outlined;
+      case _AdhkarSection.wudu: return Icons.water_drop_outlined;
+      case _AdhkarSection.toiletEntry: return Icons.login_outlined;
+      case _AdhkarSection.toiletExit: return Icons.logout_outlined;
+      case _AdhkarSection.quranDuas: return Icons.menu_book_outlined;
+      case _AdhkarSection.tasbih: return Icons.fingerprint_outlined;
+    }
+  }
+
+  int _completedCount(List<AdhkarItem> items, _AdhkarSection section) {
+    var completed = 0;
+    for (var i = 0; i < items.length; i++) {
+      if (!items[i].isOpenCounter &&
+          AdhkarProgressStore.get(section.name, i) >= items[i].repeatCount) {
+        completed++;
+      }
+    }
+    return completed;
+  }
+
+  int _firstIncomplete(List<AdhkarItem> items) {
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].isOpenCounter || _count(i) < items[i].repeatCount) {
+        return i;
+      }
+    }
+    return items.length;
+  }
+
+  Future<void> _increment(int index, AdhkarItem item) async {
+    final section = _section;
+    final sectionKey = section.name;
+    final next = item.isOpenCounter
+        ? (_count(index) + 1).clamp(0, 2147483647).toInt()
+        : (_count(index) + 1).clamp(0, item.repeatCount).toInt();
+    if (next == _count(index)) return;
+
+    var nextIndex = index;
+    List<AdhkarItem>? sectionItems;
+    if (!item.isOpenCounter && next >= item.repeatCount) {
+      nextIndex = index + 1;
+      final loaded = await _loading;
+      sectionItems = _itemsForSection(loaded.collection, section);
+      while (nextIndex < sectionItems.length) {
+        final candidate = sectionItems[nextIndex];
+        if (candidate.isOpenCounter ||
+            AdhkarProgressStore.get(sectionKey, nextIndex) < candidate.repeatCount) {
+          break;
+        }
+        nextIndex++;
+      }
+    }
+
+    await AdhkarProgressStore.set(sectionKey, index, next);
+    if (!mounted || _section != section) return;
+
+    final completedSection = !item.isOpenCounter &&
+        next >= item.repeatCount &&
+        sectionItems != null &&
+        nextIndex >= sectionItems.length &&
+        sectionItems.asMap().entries.every((entry) {
+          final candidate = entry.value;
+          if (candidate.isOpenCounter) return true;
+          final count = entry.key == index
+              ? next
+              : AdhkarProgressStore.get(sectionKey, entry.key);
+          return count >= candidate.repeatCount;
+        });
+
+    if (completedSection) {
+      setState(() {
+        for (var i = 0; i < sectionItems!.length; i++) {
+          _progress.remove('$sectionKey:$i');
+        }
+        _activeIndex = 0;
+      });
+      await AdhkarProgressStore.reset(sectionKey);
+      if (mounted && _section == section) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('أتممت أذكار هذا القسم، وتم تصفير العداد تلقائيًا.')),
+        );
+      }
+      return;
+    }
+
+    setState(() {
+      _progress['$sectionKey:$index'] = next;
+      if (!item.isOpenCounter && next >= item.repeatCount) {
+        _activeIndex = nextIndex;
+      }
+    });
   }
 
   Future<void> _resetProgress() async {
@@ -87,6 +267,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
       for (var i = 0; i < items.length; i++) {
         _progress.remove('$_sectionKey:$i');
       }
+      _activeIndex = 0;
     });
     await AdhkarProgressStore.reset(_sectionKey);
   }
@@ -122,14 +303,92 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Widget _buildPage(_LoadedAdhkar loaded) {
+    return WillPopScope(
+      onWillPop: () async {
+        if (!_showingSections) {
+          setState(() => _showingSections = true);
+          return false;
+        }
+        return true;
+      },
+      child: _showingSections
+          ? _buildSectionsPage(loaded.collection)
+          : _buildSectionPage(loaded),
+    );
+  }
+
+  Widget _buildSectionsPage(AdhkarCollection collection) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('الأذكار')),
+      body: GridView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: _AdhkarSection.values.length,
+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          childAspectRatio: 1.35,
+        ),
+        itemBuilder: (context, index) {
+          final section = _AdhkarSection.values[index];
+          final items = _itemsForSection(collection, section);
+          final completed = _completedCount(items, section);
+          final total = items.where((item) => !item.isOpenCounter).length;
+          return Card(
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () {
+                setState(() {
+                  _section = section;
+                  _activeIndex = _firstIncomplete(items);
+                  _showingSections = false;
+                });
+              },
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(_sectionIcon(section), size: 30,
+                        color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 8),
+                    Text(_sectionLabel(section),
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 5),
+                    Text(total == 0 ? '${items.length} أذكار' : '$completed من $total'),
+                    if (total > 0) ...[
+                      const SizedBox(height: 6),
+                      LinearProgressIndicator(value: completed / total),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildSectionPage(_LoadedAdhkar loaded) {
     final items = _items(loaded.collection);
-    final completed =
-        List.generate(items.length, _count).where((value) => value > 0).length;
-    final progress = items.isEmpty ? 0.0 : completed / items.length;
+    final fixedItems = items.where((item) => !item.isOpenCounter).toList();
+    final completed = _completedCount(items, _section);
+    final progress = fixedItems.isEmpty ? 0.0 : completed / fixedItems.length;
+    final activeItem = _activeIndex < items.length ? items[_activeIndex] : null;
+    final totalOpenCount = items.asMap().entries
+        .where((entry) => entry.value.isOpenCounter)
+        .fold<int>(0, (sum, entry) => sum + _count(entry.key));
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('الأذكار'),
+        title: Text(_sectionTitle),
+        leading: IconButton(
+          tooltip: 'كل أبواب الأذكار',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => setState(() => _showingSections = true),
+        ),
         actions: [
           IconButton(
             tooltip: 'تصفير التقدم',
@@ -141,55 +400,57 @@ class _AdhkarPageState extends State<AdhkarPage> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         children: [
-          SegmentedButton<_AdhkarSection>(
-            segments: const [
-              ButtonSegment(
-                value: _AdhkarSection.morning,
-                label: Text('الصباح'),
-                icon: Icon(Icons.wb_sunny_outlined),
-              ),
-              ButtonSegment(
-                value: _AdhkarSection.evening,
-                label: Text('المساء'),
-                icon: Icon(Icons.nightlight_outlined),
-              ),
-            ],
-            selected: {_section},
-            onSelectionChanged: (selection) {
-              setState(() => _section = selection.first);
-            },
-          ),
-          const SizedBox(height: 16),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    _sectionTitle,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 6),
-                  Text('أتممت $completed من ${items.length} ذكر'),
-                  const SizedBox(height: 10),
-                  LinearProgressIndicator(value: progress),
+                  Text(fixedItems.isEmpty
+                      ? 'عدد الأذكار: ${items.length}'
+                      : 'أتممت $completed من ${fixedItems.length} ذكر'),
+                  if (fixedItems.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    LinearProgressIndicator(value: progress),
+                  ],
+                  if (items.any((item) => item.isOpenCounter)) ...[
+                    const SizedBox(height: 6),
+                    Text('إجمالي مرات الذكر المسجلة: $totalOpenCount'),
+                  ],
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 12),
-          ...List.generate(
-            items.length,
-            (index) => _buildItem(items[index], loaded.quran, index),
-          ),
+          const SizedBox(height: 14),
+          if (items.isEmpty)
+            const Center(child: Text('لا توجد أذكار في هذا الباب حاليًا.'))
+          else if (activeItem == null)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    Icon(Icons.check_circle_outline,
+                        size: 48, color: Theme.of(context).colorScheme.primary),
+                    const SizedBox(height: 10),
+                    const Text('أتممت جميع أذكار هذا الباب',
+                        style: TextStyle(fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ),
+            )
+          else
+            _buildItem(activeItem, loaded.quran, _activeIndex),
         ],
       ),
     );
   }
 
   Widget _buildItem(AdhkarItem item, QuranRepository quran, int index) {
-    final done = _count(index) > 0;
+    final count = item.isOpenCounter
+        ? _count(index)
+        : _count(index).clamp(0, item.repeatCount).toInt();
+    final done = !item.isOpenCounter && count >= item.repeatCount;
     final text = item.resolveText(quran);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -226,10 +487,20 @@ class _AdhkarPageState extends State<AdhkarPage> {
                 ),
             ],
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: done ? null : () => _markDone(index),
-              icon: Icon(done ? Icons.check : Icons.done_all),
-              label: Text(done ? 'تم الذكر' : 'تم الذكر'),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    item.isOpenCounter ? 'العدد: $count' : 'التكرار: $count / ${item.repeatCount}',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                FilledButton.icon(
+                  onPressed: done ? null : () => _increment(index, item),
+                  icon: Icon(done ? Icons.check : Icons.add),
+                  label: Text(done ? 'اكتمل' : item.isOpenCounter ? 'سبّح +1' : 'تسجيل التكرار'),
+                ),
+              ],
             ),
           ],
         ),

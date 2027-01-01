@@ -1,18 +1,37 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../core/quran/last_reading_store.dart';
 import '../../core/theme/app_theme.dart';
 
-class SettingsPage extends StatelessWidget {
+class SettingsPage extends StatefulWidget {
   const SettingsPage({super.key});
+
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
+
+class _SettingsPageState extends State<SettingsPage> {
+  late double _fontSize;
+
+  @override
+  void initState() {
+    super.initState();
+    _fontSize = LastReadingStore.fontSize;
+  }
+
+  void _setFontSize(double value) {
+    setState(() => _fontSize = value);
+    unawaited(LastReadingStore.saveFontSize(value));
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('الإعدادات'),
-      ),
+      appBar: AppBar(title: const Text('الإعدادات')),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
@@ -48,17 +67,40 @@ class SettingsPage extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'يُطبَّق المظهر فورًا، ولا يُحفظ بعد إغلاق التطبيق حتى نربط التخزين الدائم.',
+            'يُحفظ اختيار المظهر تلقائيًا على هذا الجهاز.',
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 24),
           Text('القراءة', style: theme.textTheme.titleLarge),
           const SizedBox(height: 8),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.text_fields),
-              title: Text('حجم الخط'),
-              subtitle: Text('يُضبط من داخل القراءة النصية حاليًا'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.text_fields),
+                      const SizedBox(width: 10),
+                      const Expanded(child: Text('حجم خط القرآن')),
+                      Text(_fontSize.round().toString()),
+                    ],
+                  ),
+                  Slider(
+                    min: 16,
+                    max: 34,
+                    divisions: 9,
+                    value: _fontSize.clamp(16, 34).toDouble(),
+                    label: _fontSize.round().toString(),
+                    onChanged: _setFontSize,
+                  ),
+                  Text(
+                    'يُطبّق الحجم عند فتح المصحف أو القراءة النصية، ويُحفظ تلقائيًا.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 24),

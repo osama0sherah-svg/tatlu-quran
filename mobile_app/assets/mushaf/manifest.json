@@ -1,0 +1,9 @@
+{
+  "edition": "Madinah Mushaf - Hafs - pending approved page-image package",
+  "source": "King Fahd Glorious Quran Printing Complex",
+  "page_count": 604,
+  "image_format": "webp",
+  "image_pattern": "assets/mushaf/pages/page_001.webp",
+  "hotspot_coordinates": "normalized 0..1 relative to the full image",
+  "pages": []
+}

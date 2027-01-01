@@ -1,0 +1,53 @@
+name: Inspect Official Mushaf Source
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [fix/quran-data-validation]
+    paths:
+      - '.github/workflows/inspect-mushaf-source.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-mushaf-source.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download official King Fahd Mushaf archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 3 \
+            "https://qurancomplex.gov.sa/files/downloads/1441-mushaf-hafs-ai.zip" \
+            --output mushaf-hafs-ai.zip
+          echo "C2FA8D93A7C4F689B58EB32756E1AE56CD1B7CE4826F63E09723BE8B092224FB  mushaf-hafs-ai.zip" | sha256sum --check
+      - name: Inspect archive without modifying its contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          unzip -t mushaf-hafs-ai.zip
+          unzip -Z1 mushaf-hafs-ai.zip > mushaf-archive-inventory.txt
+          {
+            echo "Official source: King Fahd Glorious Quran Printing Complex"
+            echo "Edition: Madinah Mushaf, Hafs"
+            echo "Published archive SHA-256: C2FA8D93A7C4F689B58EB32756E1AE56CD1B7CE4826F63E09723BE8B092224FB"
+            echo "Archive entry count: $(wc -l < mushaf-archive-inventory.txt)"
+            echo
+            echo "First 100 archive entries:"
+            head -n 100 mushaf-archive-inventory.txt
+          } > mushaf-source-report.txt
+          cat mushaf-source-report.txt
+      - name: Upload source inventory report
+        uses: actions/upload-artifact@v4
+        with:
+          name: official-mushaf-source-inventory
+          path: |
+            mushaf-source-report.txt
+            mushaf-archive-inventory.txt
+          if-no-files-found: error
+          retention-days: 30

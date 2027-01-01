@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/quran/last_reading_store.dart';
 import '../../core/quran/quran_repository.dart';
 import '../../core/quran/quran_structure.dart';
 import '../../core/theme/quran_text_style.dart';
@@ -43,8 +46,10 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
   @override
   void initState() {
     super.initState();
-    final start = _clampPage(widget.initialPage ?? 1);
+    final start = _clampPage(widget.initialPage ?? LastReadingStore.page);
     _currentPage = start;
+    _fontSize = LastReadingStore.fontSize;
+    unawaited(LastReadingStore.savePage(start));
     _pageController = PageController(initialPage: start - 1);
     _loading = _load();
   }
@@ -158,6 +163,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
       _pageController.jumpToPage(target - 1);
     }
     setState(() => _currentPage = target);
+    unawaited(LastReadingStore.savePage(target));
   }
 
   Future<void> _openIndex() async {
@@ -195,6 +201,7 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
         _fontSize = next;
       }
     });
+    unawaited(LastReadingStore.saveFontSize(_fontSize));
   }
 
   // ---------- بناء الصفحة ----------
@@ -293,9 +300,51 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
     }
     flush();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-      children: children,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageColor = isDark
+        ? const Color(0xFF102D32)
+        : const Color(0xFFFFFDF6);
+    final frameColor = isDark
+        ? const Color(0xFF4C9A8B)
+        : const Color(0xFFB18B50);
+    final innerFrameColor = isDark
+        ? const Color(0xFF315E5A)
+        : const Color(0xFFD8C49B);
+
+    // تتغير الهوامش الداخلية مع حجم الخط حتى يبقى النص داخل مساحة القراءة.
+    final horizontalInset = (_fontSize * 0.72).clamp(12.0, 25.0);
+    final verticalInset = (_fontSize * 0.62).clamp(12.0, 22.0);
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(8, 8, 8, 10),
+      decoration: BoxDecoration(
+        color: pageColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: frameColor, width: 1.8),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.16 : 0.07),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Container(
+        margin: const EdgeInsets.all(5),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: innerFrameColor, width: 0.8),
+        ),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(
+            horizontalInset,
+            verticalInset,
+            horizontalInset,
+            verticalInset + 8,
+          ),
+          children: children,
+        ),
+      ),
     );
   }
 
@@ -354,7 +403,11 @@ class _QuranReadingPageState extends State<QuranReadingPage> {
       body: PageView.builder(
         controller: _pageController,
         itemCount: _pageTotal,
-        onPageChanged: (index) => setState(() => _currentPage = index + 1),
+        onPageChanged: (index) {
+          final page = index + 1;
+          setState(() => _currentPage = page);
+          unawaited(LastReadingStore.savePage(page));
+        },
         itemBuilder: (context, index) => _buildPage(index + 1),
       ),
       bottomNavigationBar: SafeArea(

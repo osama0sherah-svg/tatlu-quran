@@ -25,6 +25,7 @@ class _SearchPageState extends State<SearchPage> {
 
   List<_Indexed> _index = const [];
   List<_Indexed> _results = const [];
+  List<int> _surahResults = const [];
   int _totalMatches = 0;
   bool _allWords = true;
   int? _surahFilter;
@@ -61,8 +62,21 @@ class _SearchPageState extends State<SearchPage> {
     final q = ArabicNormalizer.normalize(_query);
     final words = q.isEmpty ? <String>[] : q.split(' ');
     final matches = <_Indexed>[];
+    final surahMatches = <int>[];
 
     if (q.isNotEmpty) {
+      final surahQuery = q.startsWith('سوره ')
+          ? q.substring('سوره '.length).trim()
+          : q;
+      for (final entry in _surahNames.entries) {
+        if (_surahFilter != null && entry.key != _surahFilter) continue;
+        final name = ArabicNormalizer.normalize(entry.value);
+        final fullName = ArabicNormalizer.normalize('سورة ${entry.value}');
+        if (name.contains(surahQuery) || fullName.contains(q)) {
+          surahMatches.add(entry.key);
+        }
+      }
+      surahMatches.sort();
       for (final item in _index) {
         if (_surahFilter != null && item.ayah.surah != _surahFilter) continue;
         final found = _allWords
@@ -73,7 +87,8 @@ class _SearchPageState extends State<SearchPage> {
     }
 
     setState(() {
-      _totalMatches = matches.length;
+      _totalMatches = matches.length + surahMatches.length;
+      _surahResults = surahMatches;
       _results = matches.take(_maxResults).toList();
     });
   }
@@ -81,7 +96,7 @@ class _SearchPageState extends State<SearchPage> {
   String _summaryText() {
     if (_query.trim().isEmpty) return 'اكتب ما تريد البحث عنه';
     if (_totalMatches == 0) return 'لا توجد نتائج';
-    if (_totalMatches > _maxResults) {
+    if (_totalMatches - _surahResults.length > _maxResults) {
       return 'عُرضت أول $_maxResults نتيجة من $_totalMatches، '
           'ضيّق البحث باختيار السورة';
     }
@@ -200,10 +215,21 @@ class _SearchPageState extends State<SearchPage> {
         ),
         Expanded(
           child: ListView.separated(
-            itemCount: _results.length,
+            itemCount: _surahResults.length + _results.length,
             separatorBuilder: (context, index) => const Divider(height: 1),
             itemBuilder: (context, i) {
-              final a = _results[i].ayah;
+              if (i < _surahResults.length) {
+                final surah = _surahResults[i];
+                final ayahs = _repo.ayahsOfSurah(surah);
+                final page = ayahs.isEmpty ? 1 : ayahs.first.page;
+                return ListTile(
+                  leading: const Icon(Icons.menu_book_outlined),
+                  title: Text(_surahName(surah)),
+                  subtitle: Text('بداية السورة - صفحة $page'),
+                  onTap: () => Navigator.pop(context, page),
+                );
+              }
+              final a = _results[i - _surahResults.length].ayah;
               return ListTile(
                 title: Text(
                   a.text,

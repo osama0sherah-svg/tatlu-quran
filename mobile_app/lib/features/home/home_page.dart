@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../adhkar/adhkar_page.dart';
+import '../audio/surah_selection_page.dart';
 import '../khatma/khatma_page.dart';
 import '../more/more_tab_page.dart';
 import '../quran/quran_reading_page.dart';
@@ -10,6 +11,7 @@ import '../reciters/reciters_page.dart';
 import '../saved/saved_tab_page.dart';
 import '../search/search_page.dart';
 import '../tasbih/tasbih_page.dart';
+import '../tafsir/tafsir_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -60,16 +62,27 @@ class _HomePageState extends State<HomePage> {
     _push(QuranReadingPage(initialPage: page));
   }
 
+  Future<void> _openRecitations() async {
+    final reciter = await Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const RecitersPage()),
+    );
+    if (reciter == null || !mounted) return;
+    _push(const SurahSelectionPage());
+  }
+
   void _openService(String title) {
     switch (title) {
       case 'المصحف':
         setState(() => _currentTab = 1);
         return;
       case 'التلاوات':
-        _push(RecitersPage());
+        _openRecitations();
         return;
       case 'البحث':
         _openSearch();
+        return;
+      case 'التفسير':
+        _push(const TafsirPage());
         return;
       case 'التسبيح':
         _push(const TasbihPage());

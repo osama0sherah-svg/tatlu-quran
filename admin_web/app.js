@@ -1,0 +1,259 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
+const $ = (id) => document.getElementById(id);
+const loginView = $("loginView");
+const dashboardView = $("dashboardView");
+
+function message(text, isError = false) {
+  $("appMessage").textContent = text;
+  $("appMessage").style.color = isError ? "#a33b45" : "#23704e";
+}
+function loginMessage(text) { $("loginMessage").textContent = text; }
+
+function setView(name) {
+  document.querySelectorAll(".view").forEach((node) => {
+    node.hidden = node.id !== "view-" + name;
+  });
+  document.querySelectorAll(".nav-item").forEach((node) => {
+    node.classList.toggle("active", node.dataset.view === name);
+  });
+  const titles = {
+    stats: "نظرة عامة",
+    users: "المستخدمون",
+    reciters: "القراء والتلاوات",
+    announcements: "الإشعارات والإعلانات",
+    settings: "إعدادات التطبيق",
+  };
+  $("viewTitle").textContent = titles[name] || "لوحة الإدارة";
+  if (name === "stats") loadStats();
+  if (name === "users") loadUsers();
+  if (name === "reciters") loadReciters();
+  if (name === "announcements") loadAnnouncements();
+  if (name === "settings") loadSettings();
+}
+
+async function enterDashboard(session) {
+  const user = session && session.user;
+  if (!user) return showLogin();
+  if (!user.app_metadata || user.app_metadata.role !== "admin") {
+    await supabase.auth.signOut();
+    showLogin();
+    loginMessage("هذا الحساب لا يملك صلاحية إدارة تَتْلُو.");
+    return;
+  }
+  loginView.hidden = true;
+  dashboardView.hidden = false;
+  $("adminEmail").textContent = user.email || "";
+  setView("stats");
+}
+
+function showLogin() {
+  dashboardView.hidden = true;
+  loginView.hidden = false;
+}
+
+$("loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  loginMessage("جارٍ التحقق من بيانات الدخول...");
+  const result = await supabase.auth.signInWithPassword({
+    email: $("email").value.trim(),
+    password: $("password").value,
+  });
+  if (result.error) return loginMessage(result.error.message);
+  await enterDashboard(result.data.session);
+});
+
+$("logoutButton").addEventListener("click", async () => {
+  await supabase.auth.signOut();
+  showLogin();
+});
+
+document.querySelectorAll(".nav-item").forEach((button) => {
+  button.addEventListener("click", () => setView(button.dataset.view));
+});
+
+async function countRows(table) {
+  const result = await supabase.from(table).select("*", { count: "exact", head: true });
+  if (result.error) throw result.error;
+  return result.count || 0;
+}
+
+async function loadStats() {
+  try {
+    const values = await Promise.all([
+      countRows("profiles"), countRows("notes"),
+      countRows("favorites"), countRows("bookmarks"),
+    ]);
+    ["statUsers", "statNotes", "statFavorites", "statBookmarks"].forEach((id, i) => {
+      $(id).textContent = values[i].toLocaleString("ar");
+    });
+    message("تم تحديث الإحصاءات.");
+  } catch (error) {
+    message("تعذر تحميل الإحصاءات: " + error.message, true);
+  }
+}
+
+async function loadUsers() {
+  const body = $("usersTable");
+  body.innerHTML = "<tr><td colspan='3'>جارٍ التحميل...</td></tr>";
+  const result = await supabase.from("profiles")
+    .select("id,display_name,created_at")
+    .order("created_at", { ascending: false }).limit(200);
+  if (result.error) {
+    body.innerHTML = "";
+    return message("تعذر تحميل المستخدمين: " + result.error.message, true);
+  }
+  body.innerHTML = result.data.length ? result.data.map((user) =>
+    "<tr><td>" + escapeHtml(user.display_name || "بدون اسم") +
+    "</td><td dir='ltr'>" + escapeHtml(user.id) +
+    "</td><td>" + formatDate(user.created_at) + "</td></tr>"
+  ).join("") : "<tr><td colspan='3'>لا يوجد مستخدمون بعد.</td></tr>";
+}
+
+async function loadReciters() {
+  const body = $("recitersTable");
+  body.innerHTML = "<tr><td colspan='4'>جارٍ التحميل...</td></tr>";
+  const result = await supabase.from("reciters").select("*").order("name");
+  if (result.error) {
+    body.innerHTML = "";
+    return message("تعذر تحميل القراء: " + result.error.message, true);
+  }
+  body.innerHTML = result.data.length ? result.data.map((item) =>
+    "<tr><td>" + escapeHtml(item.name) + "</td><td>" +
+    escapeHtml(item.rewayah || "—") + "</td><td><span class='status " +
+    (item.enabled ? "" : "off") + "'>" + (item.enabled ? "مفعّل" : "متوقف") +
+    "</span></td><td><button class='secondary-button' data-delete-reciter='" +
+    escapeHtml(item.id) + "'>حذف</button></td></tr>"
+  ).join("") : "<tr><td colspan='4'>لا توجد بيانات قراء مدارة من اللوحة.</td></tr>";
+  body.querySelectorAll("[data-delete-reciter]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      if (!confirm("هل تريد حذف بيانات هذا القارئ من كتالوج التطبيق؟")) return;
+      const deleted = await supabase.from("reciters").delete().eq("id", button.dataset.deleteReciter);
+      if (deleted.error) return message(deleted.error.message, true);
+      await loadReciters();
+    });
+  });
+}
+
+$("reciterForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const rawSurahs = $("reciterSurahs").value.trim();
+  const surahList = rawSurahs ? [...new Set(rawSurahs.split(",").map((x) => Number(x.trim())))] : [];
+  if (surahList.some((n) => !Number.isInteger(n) || n < 1 || n > 114)) {
+    return message("أرقام السور يجب أن تكون بين 1 و114.", true);
+  }
+  const row = {
+    id: $("reciterId").value.trim(),
+    name: $("reciterName").value.trim(),
+    rewayah: $("reciterRewayah").value.trim(),
+    server_url: $("reciterServer").value.trim(),
+    file_pattern: $("reciterPattern").value.trim() || "{base}{surah}.mp3",
+    surah_list: surahList,
+    enabled: $("reciterEnabled").checked,
+    updated_at: new Date().toISOString(),
+  };
+  const saved = await supabase.from("reciters").upsert(row);
+  if (saved.error) return message("تعذر حفظ القارئ: " + saved.error.message, true);
+  $("reciterForm").reset();
+  $("reciterPattern").value = "{base}{surah}.mp3";
+  $("reciterEnabled").checked = true;
+  message("تم حفظ بيانات القارئ.");
+  await loadReciters();
+});
+
+async function loadAnnouncements() {
+  const host = $("announcementsList");
+  host.textContent = "جارٍ التحميل...";
+  const result = await supabase.from("announcements").select("*").order("created_at", { ascending: false });
+  if (result.error) return message("تعذر تحميل الإشعارات: " + result.error.message, true);
+  host.innerHTML = result.data.length ? result.data.map((item) =>
+    "<article class='list-row'><div><strong>" + escapeHtml(item.title) +
+    "</strong><p>" + escapeHtml(item.body) + "</p><span class='status " +
+    (item.enabled ? "" : "off") + "'>" + (item.enabled ? "منشور" : "مسودة / متوقف") +
+    "</span></div><div class='row-actions'><button class='secondary-button' data-toggle-announcement='" +
+    item.id + "' data-enabled='" + item.enabled + "'>" + (item.enabled ? "إيقاف" : "نشر") +
+    "</button><button class='secondary-button' data-delete-announcement='" + item.id +
+    "'>حذف</button></div></article>"
+  ).join("") : "<p class='muted'>لا توجد إشعارات.</p>";
+  host.querySelectorAll("[data-toggle-announcement]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const updated = await supabase.from("announcements")
+        .update({ enabled: button.dataset.enabled !== "true", updated_at: new Date().toISOString() })
+        .eq("id", button.dataset.toggleAnnouncement);
+      if (updated.error) return message(updated.error.message, true);
+      await loadAnnouncements();
+    });
+  });
+  host.querySelectorAll("[data-delete-announcement]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const deleted = await supabase.from("announcements").delete().eq("id", button.dataset.deleteAnnouncement);
+      if (deleted.error) return message(deleted.error.message, true);
+      await loadAnnouncements();
+    });
+  });
+}
+
+$("announcementForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const result = await supabase.from("announcements").insert({
+    title: $("announcementTitle").value.trim(),
+    body: $("announcementBody").value.trim(),
+    enabled: $("announcementEnabled").checked,
+  });
+  if (result.error) return message("تعذر حفظ الإشعار: " + result.error.message, true);
+  $("announcementForm").reset();
+  message("تم حفظ الإشعار.");
+  await loadAnnouncements();
+});
+
+async function loadSettings() {
+  const host = $("settingsList");
+  host.textContent = "جارٍ التحميل...";
+  const result = await supabase.from("app_settings").select("*").order("key");
+  if (result.error) return message("تعذر تحميل الإعدادات: " + result.error.message, true);
+  host.innerHTML = result.data.length ? result.data.map((item) =>
+    "<article class='list-row'><div><strong>" + escapeHtml(item.key) +
+    "</strong><p><code>" + escapeHtml(JSON.stringify(item.value)) +
+    "</code></p></div><span class='status " + (item.is_public ? "" : "off") +
+    "'>" + (item.is_public ? "عام" : "إداري") + "</span></article>"
+  ).join("") : "<p class='muted'>لا توجد إعدادات مخصصة.</p>";
+}
+
+$("settingForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  let value;
+  try { value = JSON.parse($("settingValue").value); }
+  catch (_) { return message("قيمة الإعداد ليست JSON صالحًا.", true); }
+  const result = await supabase.from("app_settings").upsert({
+    key: $("settingKey").value.trim(),
+    value,
+    is_public: $("settingPublic").checked,
+    updated_at: new Date().toISOString(),
+  });
+  if (result.error) return message("تعذر حفظ الإعداد: " + result.error.message, true);
+  $("settingForm").reset();
+  $("settingValue").value = "{}";
+  message("تم حفظ الإعداد.");
+  await loadSettings();
+});
+
+$("refreshUsers").addEventListener("click", loadUsers);
+$("refreshReciters").addEventListener("click", loadReciters);
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+  })[char]);
+}
+function formatDate(value) {
+  return value ? new Date(value).toLocaleDateString("ar") : "—";
+}
+
+const sessionResult = await supabase.auth.getSession();
+if (sessionResult.data.session) await enterDashboard(sessionResult.data.session);
+supabase.auth.onAuthStateChange((_event, session) => {
+  if (session) void enterDashboard(session);
+  else showLogin();
+});

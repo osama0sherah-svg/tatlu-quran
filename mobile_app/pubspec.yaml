@@ -10,7 +10,16 @@ dependencies:
   flutter:
     sdk: flutter
   just_audio: ^0.9.0
+  just_audio_background: ^0.0.1-beta.17
+  http: ^1.2.2
   shared_preferences: ^2.2.3
+  path_provider: ^2.1.5
+  supabase_flutter: ^2.8.4
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.1
+  flutter_timezone: ^5.1.1
+  flutter_svg: ^2.0.10
+  path_drawing: ^1.0.1
 
 dev_dependencies:
   flutter_test:
@@ -21,8 +30,12 @@ flutter:
   uses-material-design: true
   assets:
     - assets/quran/
+    - assets/tafsir/
     - assets/audio/
     - assets/adhkar/
+    - assets/mushaf/
+    - assets/mushaf/pages/
+    - assets/mushaf/prototype/
   fonts:
     - family: Tajawal
       fonts:
