@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/cloud/supabase_config.dart';
+import '../admin/admin_mobile_page.dart';
 import '../account/account_page.dart';
 import 'announcements_page.dart';
 import '../khatma/daily_reminder_page.dart';
@@ -211,6 +214,8 @@ class MoreTabPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
+        _adminSection(context, textColor, secondaryColor, accent),
+        const SizedBox(height: 12),
         _Section(
           title: 'حول التطبيق',
           subtitle: 'الإصدار التجريبي 0.3.0 والإسناد والتراخيص',
@@ -238,6 +243,55 @@ class MoreTabPage extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _adminSection(
+    BuildContext context,
+    Color textColor,
+    Color secondaryColor,
+    Color accent,
+  ) {
+    if (!SupabaseConfig.isConfigured) return const SizedBox.shrink();
+    return StreamBuilder<AuthState>(
+      stream: Supabase.instance.client.auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        final user = snapshot.data?.session?.user ??
+            Supabase.instance.client.auth.currentUser;
+        final role = user?.appMetadata['role']?.toString();
+        const allowedRoles = {
+          'owner',
+          'admin',
+          'app_manager',
+          'content_manager',
+          'auditor',
+        };
+        if (!allowedRoles.contains(role)) return const SizedBox.shrink();
+        return _Section(
+          title: 'إدارة تَتْلُو',
+          subtitle: 'أدوات إدارية سريعة — الدور: $role',
+          icon: Icons.admin_panel_settings_outlined,
+          cardColor: Theme.of(context).cardColor,
+          textColor: textColor,
+          secondaryColor: secondaryColor,
+          accent: accent,
+          children: [
+            _MoreItem(
+              title: 'لوحة الإدارة المصغّرة',
+              subtitle: 'مهام سريعة وفق صلاحية الحساب',
+              icon: Icons.dashboard_customize_outlined,
+              textColor: textColor,
+              secondaryColor: secondaryColor,
+              accent: accent,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const AdminMobilePage(),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
