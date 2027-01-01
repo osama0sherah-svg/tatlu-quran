@@ -8,10 +8,8 @@ import 'package:just_audio/just_audio.dart';
 /// messages without exposing full exception details to the user.
 String audioPlaybackErrorMessage(Object error) {
   if (error is PlayerException) {
-    final code = error.code.trim();
-    return code.isEmpty
-        ? 'تعذّر تشغيل التلاوة. قد يكون ملف الصوت غير متاح أو رفض الخادم الطلب.'
-        : 'تعذّر تشغيل التلاوة (رمز الخطأ: $code). قد يكون ملف الصوت غير متاح أو رفض الخادم الطلب.';
+    final code = error.code.toString();
+    return 'تعذّر تشغيل التلاوة (رمز الخطأ: $code). قد يكون ملف الصوت غير متاح أو رفض الخادم الطلب.';
   }
   if (error is SocketException || error is HttpException) {
     return 'تعذّر الوصول إلى خادم التلاوة. تحقق من الاتصال أو جرّب قارئًا آخر.';
