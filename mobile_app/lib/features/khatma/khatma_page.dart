@@ -1,312 +1,339 @@
 import 'package:flutter/material.dart';
-
-import '../../core/quran/last_reading_store.dart';
+import 'package:flutter/services.dart';
+import '../../core/khatma/khatma_index.dart';
 import '../../core/storage/local_store.dart';
 import '../quran/mushaf_page.dart';
 
 class KhatmaPage extends StatefulWidget {
   const KhatmaPage({super.key});
-
   @override
   State<KhatmaPage> createState() => _KhatmaPageState();
 }
 
 class _KhatmaPageState extends State<KhatmaPage> {
-  static const int _totalPages = 604;
-  static const List<int> _durations = [7, 15, 30, 60];
-
-  static const String _lastPageKey = 'khatma_last_page_v1';
-  static const String _startDateKey = 'khatma_start_date_v1';
-  static const String _targetDaysKey = 'khatma_target_days_v1';
-
+  static const _durations = [7, 15, 30, 60];
+  static const _divisionKey = 'khatma_division_v2';
+  static const _daysKey = 'khatma_target_days_v1';
+  static const _startKey = 'khatma_start_date_v1';
+  static const _pendingKey = 'khatma_pending_wird_v2';
+  late KhatmaDivision _division;
+  late int _days;
   late DateTime _startDate;
-  late int _targetDays;
-  late int _lastPage;
-  bool _wirdReadyToComplete = false;
+  late int _completed;
+  late bool _pending;
+  late Future<KhatmaIndex> _indexFuture;
+
+  String get _progressKey => 'khatma_completed_units_v2_${_division.name}';
 
   @override
   void initState() {
     super.initState();
-    _lastPage = _loadLastPage();
-    _targetDays = _loadTargetDays();
-    _startDate = _loadStartDate();
+    _division = KhatmaDivision.values.firstWhere(
+      (v) => v.name == LocalStore.getString(_divisionKey),
+      orElse: () => KhatmaDivision.page,
+    );
+    _days = LocalStore.getInt(_daysKey) ?? 30;
+    if (!_durations.contains(_days)) _days = 30;
+    _startDate = DateTime.tryParse(LocalStore.getString(_startKey) ?? '') ??
+        DateTime.now();
+    _completed = _readProgress(_division);
+    _pending = LocalStore.getInt(_pendingKey) == 1;
+    _indexFuture = _loadIndex();
   }
 
-  // ---------- الحفظ والتحميل ----------
-
-  int _loadLastPage() {
-    final value = LocalStore.getInt(_lastPageKey) ?? 0;
-    if (value < 0) return 0;
-    if (value > _totalPages) return _totalPages;
-    return value;
+  int _readProgress(KhatmaDivision division) {
+    final saved = LocalStore.getInt('khatma_completed_units_v2_${division.name}');
+    if (saved != null) return saved.clamp(0, 10000).toInt();
+    if (division == KhatmaDivision.page) {
+      return (LocalStore.getInt('khatma_last_page_v1') ?? 0)
+          .clamp(0, 604).toInt();
+    }
+    return 0;
   }
 
-  int _loadTargetDays() {
-    final value = LocalStore.getInt(_targetDaysKey);
-    if (value != null && _durations.contains(value)) return value;
-    return 30;
-  }
+  Future<KhatmaIndex> _loadIndex() async => KhatmaIndex.fromXml(
+        await rootBundle.loadString('assets/quran/quran-data.xml'),
+      );
 
-  DateTime _loadStartDate() {
-    final raw = LocalStore.getString(_startDateKey);
-    final parsed = DateTime.tryParse(raw ?? '');
-    if (parsed != null) return parsed;
-
-    // أول مرة: نسجّل تاريخ البداية حتى لا يتغير مع كل فتح للتطبيق.
-    final now = DateTime.now();
-    LocalStore.setString(_startDateKey, now.toIso8601String());
-    LocalStore.setString('khatma_updated_at_v1', now.toUtc().toIso8601String());
-    return now;
-  }
-
-  void _persist() {
-    LocalStore.setInt(_lastPageKey, _lastPage);
-    LocalStore.setInt(_targetDaysKey, _targetDays);
-    LocalStore.setString(_startDateKey, _startDate.toIso8601String());
-    LocalStore.setString(
+  Future<void> _save() async {
+    await LocalStore.setInt(_progressKey, _completed);
+    await LocalStore.setInt(_pendingKey, _pending ? 1 : 0);
+    await LocalStore.setString(_divisionKey, _division.name);
+    await LocalStore.setInt(_daysKey, _days);
+    await LocalStore.setString(_startKey, _startDate.toIso8601String());
+    if (_division == KhatmaDivision.page) {
+      await LocalStore.setInt('khatma_last_page_v1', _completed);
+    }
+    await LocalStore.setString(
       'khatma_updated_at_v1',
       DateTime.now().toUtc().toIso8601String(),
     );
   }
 
-  // ---------- الحساب ----------
+  int _perDay(int total) => (total / _days).ceil();
 
-  int get _pagesPerDay => (_totalPages / _targetDays).ceil();
-
-  bool get _finished => _lastPage >= _totalPages;
-
-  int get _todayFrom => _lastPage + 1;
-
-  int get _todayTo {
-    final end = _lastPage + _pagesPerDay;
-    return end > _totalPages ? _totalPages : end;
-  }
-
-  int get _expectedPage {
-    final elapsedDays = DateTime.now().difference(_startDate).inDays;
-    final expected = (elapsedDays + 1) * _pagesPerDay;
-    return expected > _totalPages ? _totalPages : expected;
-  }
-
-  // ---------- الإجراءات ----------
-
-  void _setLastPage(int page) {
-    final int safe;
-    if (page < 0) {
-      safe = 0;
-    } else if (page > _totalPages) {
-      safe = _totalPages;
-    } else {
-      safe = page;
-    }
-    setState(() => _lastPage = safe);
-    _persist();
-  }
-
-  Future<void> _openTodayWird() async {
-    if (_finished || _wirdReadyToComplete) return;
-    final savedPage = LastReadingStore.page;
-    final startPage = savedPage >= _todayFrom && savedPage <= _todayTo
-        ? savedPage
-        : _todayFrom;
+  Future<void> _openWird(KhatmaIndex index) async {
+    final starts = index.startsFor(_division);
+    final perDay = _perDay(starts.length);
+    if (_completed >= starts.length || _pending) return;
+    final range = index.rangeForDay(
+      division: _division,
+      dayIndex: _completed ~/ perDay,
+      unitsPerDay: perDay,
+    );
+    setState(() => _pending = true);
+    await _save();
+    if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => MushafPage(initialPage: startPage, maxPage: _todayTo),
+        builder: (_) => MushafPage(
+          initialPage: range.startPage,
+          minPage: range.startPage,
+          maxPage: range.endPage,
+        ),
       ),
     );
-    if (!mounted) return;
-    if (LastReadingStore.page >= _todayTo) {
-      setState(() => _wirdReadyToComplete = true);
-    }
   }
 
-  void _completeWird() {
-    if (!_wirdReadyToComplete || _finished) return;
-    final completedThrough = _todayTo;
-    _setLastPage(completedThrough);
-    setState(() => _wirdReadyToComplete = false);
-  }
-
-  void _setDuration(int days) {
-    setState(() => _targetDays = days);
-    _persist();
-  }
-
-  Future<void> _confirmRestart() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          content: const Text(
-            'هل تريد بدء الختمة من جديد؟ سيُصفّر التقدم الحالي.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('إلغاء'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('بدء من جديد'),
-            ),
-          ],
-        );
-      },
+  Future<void> _completeWird(KhatmaIndex index) async {
+    if (!_pending) return;
+    final starts = index.startsFor(_division);
+    final perDay = _perDay(starts.length);
+    final range = index.rangeForDay(
+      division: _division,
+      dayIndex: _completed ~/ perDay,
+      unitsPerDay: perDay,
     );
-
-    if (confirmed == true && mounted) {
-      setState(() {
-        _lastPage = 0;
-        _startDate = DateTime.now();
-      });
-      _persist();
-    }
+    setState(() {
+      _completed = range.endUnit;
+      _pending = false;
+    });
+    await _save();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final percent = (_lastPage * 100 / _totalPages).round();
-    final expected = _expectedPage;
-    final behind = expected - _lastPage;
+  Future<void> _changeDivision(KhatmaDivision value) async {
+    if (value == _division) return;
+    setState(() {
+      _division = value;
+      _completed = _readProgress(value);
+      _pending = false;
+    });
+    await _save();
+  }
 
-    final String statusText;
-    final Color statusColor;
-    if (_finished) {
-      statusText = 'تمت الختمة، تقبّل الله منك';
-      statusColor = scheme.primary;
-    } else if (behind > 0) {
-      statusText = 'باقي عليك $behind صفحة لتلحق المسار';
-      statusColor = scheme.error;
-    } else {
-      statusText = 'أنت على المسار أو متقدم';
-      statusColor = scheme.primary;
-    }
+  Future<void> _changeDays(int value) async {
+    setState(() {
+      _days = value;
+      _pending = false;
+    });
+    await _save();
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('الختمة ومتابعة الإنجاز'),
+  Future<void> _restart() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('بدء ختمة جديدة'),
+        content: const Text('سيتم تصفير تقدم الختمة الحالية. هل تريد المتابعة؟'),
         actions: [
-          IconButton(
-            tooltip: 'بدء من جديد',
-            icon: const Icon(Icons.restart_alt),
-            onPressed: _lastPage == 0 ? null : _confirmRestart,
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('بدء جديد'),
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('التقدم', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Text(
-                    'وصلت إلى صفحة $_lastPage من $_totalPages',
-                    style: theme.textTheme.bodyLarge,
-                  ),
-                  const SizedBox(height: 8),
-                  LinearProgressIndicator(value: _lastPage / _totalPages),
-                  const SizedBox(height: 8),
-                  Text(
-                    'نسبة الإنجاز $percent%',
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ],
-              ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() {
+      _completed = 0;
+      _pending = false;
+      _startDate = DateTime.now();
+    });
+    await _save();
+  }
+
+  String _label(KhatmaDivision value) => switch (value) {
+        KhatmaDivision.page => 'الصفحات',
+        KhatmaDivision.quarterHizb => 'أرباع الأحزاب',
+        KhatmaDivision.halfHizb => 'أنصاف الأحزاب',
+        KhatmaDivision.hizb => 'الأحزاب',
+      };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        appBar: AppBar(
+          title: const Text('الختمة والورد اليومي'),
+          actions: [
+            IconButton(
+              tooltip: 'بدء ختمة جديدة',
+              onPressed: _restart,
+              icon: const Icon(Icons.restart_alt),
+            ),
+          ],
+        ),
+        body: FutureBuilder<KhatmaIndex>(
+          future: _indexFuture,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text('تعذر تحميل تقسيمات المصحف: ${snapshot.error}'),
+                ),
+              );
+            }
+            if (!snapshot.hasData) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            return _content(context, snapshot.data!);
+          },
+        ),
+      );
+
+  Widget _content(BuildContext context, KhatmaIndex index) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final total = index.startsFor(_division).length;
+    final done = _completed.clamp(0, total).toInt();
+    final perDay = _perDay(total);
+    final finished = done >= total;
+    final range = finished
+        ? null
+        : index.rangeForDay(
+            division: _division,
+            dayIndex: done ~/ perDay,
+            unitsPerDay: perDay,
+          );
+    final percent = (done * 100 / total).round();
+    final expected = (((DateTime.now().difference(_startDate).inDays + 1) *
+                perDay)
+            .clamp(0, total))
+        .toInt();
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('تقدم الختمة', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text('$done من $total ${_label(_division)}'),
+                const SizedBox(height: 10),
+                LinearProgressIndicator(value: done / total),
+                const SizedBox(height: 8),
+                Text('نسبة الإنجاز $percent%'),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('مدة الختمة', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: _durations.map((days) {
-                      return ChoiceChip(
-                        label: Text('$days يوم'),
-                        selected: _targetDays == days,
-                        onSelected: (_) => _setDuration(days),
-                      );
-                    }).toList(),
-                  ),
-                  const SizedBox(height: 12),
-                  Text('الورد اليومي: $_pagesPerDay صفحة'),
-                ],
-              ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('تقسيم الختمة', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: KhatmaDivision.values.map((value) => ChoiceChip(
+                    label: Text(_label(value)),
+                    selected: _division == value,
+                    onSelected: (_) => _changeDivision(value),
+                  )).toList(),
+                ),
+                const SizedBox(height: 14),
+                Text('مدة الختمة', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  children: _durations.map((value) => ChoiceChip(
+                    label: Text('$value يوم'),
+                    selected: _days == value,
+                    onSelected: (_) => _changeDays(value),
+                  )).toList(),
+                ),
+                const SizedBox(height: 10),
+                Text('وردك اليومي: $perDay ${_label(_division)}'),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('ورد اليوم', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('ورد اليوم', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                if (finished)
+                  const Text('أتممت الختمة، تقبّل الله منك.')
+                else ...[
                   Text(
-                    _finished
-                        ? 'تمت الختمة'
-                        : 'من صفحة $_todayFrom إلى صفحة $_todayTo',
+                    'من ${range!.start.surah}:${range.start.ayah} — إلى '
+                    '${range.endExclusive == null ? 'نهاية المصحف' : '${range.endExclusive!.surah}:${range.endExclusive!.ayah} (قبلها)'}',
                   ),
+                  Text('صفحات الورد: ${range.startPage} – ${range.endPage}'),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _finished || _wirdReadyToComplete
-                        ? null
-                        : _openTodayWird,
+                    onPressed: _pending ? null : () => _openWird(index),
                     icon: const Icon(Icons.menu_book_rounded),
-                    label: Text(
-                      _lastPage == 0
-                          ? 'اقرأ الورد اليومي'
-                          : 'اقرأ الورد التالي',
-                    ),
+                    label: const Text('افتح الورد في المصحف'),
                   ),
-                  if (_wirdReadyToComplete) ...[
+                  if (_pending) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'بعد الانتهاء من القراءة، اضغط «أتممت الورد اليومي».',
+                      style: theme.textTheme.bodySmall,
+                    ),
                     const SizedBox(height: 8),
                     FilledButton.tonal(
-                      onPressed: _completeWird,
-                      child: const Text('أتممت الورد'),
+                      onPressed: () => _completeWird(index),
+                      child: const Text('أتممت الورد اليومي'),
                     ),
                   ],
                 ],
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('المتابعة', style: theme.textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Text('المطلوب حتى نهاية اليوم: صفحة $expected'),
-                  const SizedBox(height: 4),
-                  Text(
-                    statusText,
-                    style: theme.textTheme.bodyLarge?.copyWith(
-                      color: statusColor,
-                    ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('متابعة الإنجاز', style: theme.textTheme.titleMedium),
+                const SizedBox(height: 8),
+                Text('المتوقع حتى اليوم: $expected من $total'),
+                Text(
+                  finished
+                      ? 'اكتملت الختمة'
+                      : done < expected
+                          ? 'يمكنك متابعة ما فاتك من الورد'
+                          : 'أنت على المسار أو متقدم',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: scheme.primary,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
