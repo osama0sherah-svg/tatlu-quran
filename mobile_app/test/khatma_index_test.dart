@@ -38,7 +38,7 @@ void main() {
 
     test('allows multiple unit boundaries on the same Mushaf page', () {
       final xml = fixture().replaceAll(
-        '<quarter index="2" sura="2" aya="1" />',
+        '<quarter index="2" sura="1" aya="2" />',
         '<quarter index="2" sura="1" aya="2" />',
       );
       final index = KhatmaIndex.fromXml(xml);
@@ -51,7 +51,7 @@ void main() {
         throwsFormatException,
       );
       final invalid = fixture().replaceFirst(
-        '<quarter index="2" sura="2" aya="1" />',
+        '<quarter index="2" sura="1" aya="2" />',
         '<quarter index="2" sura="1" aya="1" />',
       );
       expect(() => KhatmaIndex.fromXml(invalid), throwsFormatException);
