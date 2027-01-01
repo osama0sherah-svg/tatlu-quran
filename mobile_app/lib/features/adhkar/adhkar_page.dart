@@ -219,7 +219,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
     if (completedSection) {
       setState(() {
-        for (var i = 0; i < sectionItems.length; i++) {
+        for (var i = 0; i < sectionItems!.length; i++) {
           _progress.remove('$sectionKey:$i');
         }
         _activeIndex = 0;
