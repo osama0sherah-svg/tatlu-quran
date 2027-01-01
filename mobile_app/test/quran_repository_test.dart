@@ -33,6 +33,21 @@ void main() {
     }
   });
 
+  test('ayah reference lookup returns the exact ayah and rejects invalid references', () async {
+    final repository = QuranRepository();
+    await repository.loadAyahs();
+
+    final ayah = repository.ayahByReference(2, 255);
+    expect(ayah, isNotNull);
+    expect(ayah!.surah, 2);
+    expect(ayah.number, 255);
+    expect(ayah.page, inInclusiveRange(1, 604));
+    expect(repository.ayahsOfPage(ayah.page), contains(ayah));
+    expect(repository.ayahByReference(0, 1), isNull);
+    expect(repository.ayahByReference(115, 1), isNull);
+    expect(repository.ayahByReference(2, 300), isNull);
+  });
+
   test('surah ayah numbering is sequential and page mapping is valid', () async {
     final repository = QuranRepository();
     await repository.loadAyahs();
