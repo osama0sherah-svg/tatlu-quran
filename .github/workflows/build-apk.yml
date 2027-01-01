@@ -1,5 +1,5 @@
 name: Build TATLU Lightweight Test APK
-# Validates v2 khatma, Mushaf navigation, role-aware admin tools, and app UI.
+# Validates v2 khatma, precise wird focus, role-aware admin tools, and app UI.
 
 on:
   workflow_dispatch:
