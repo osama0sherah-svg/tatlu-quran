@@ -1,0 +1,71 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:tatlu_quran/core/khatma/khatma_index.dart';
+
+String fixture() {
+  final pages = List<String>.generate(
+    604,
+    (i) => '<page index="${i + 1}" sura="1" aya="${i + 1}" />',
+  ).join('\n');
+  final quarters = List<String>.generate(
+    240,
+    (i) => '<quarter index="${i + 1}" sura="${i + 1}" aya="1" />',
+  ).join('\n');
+  return '<quran><pages>$pages</pages><quarters>$quarters</quarters></quran>';
+}
+
+void main() {
+  group('KhatmaIndex', () {
+    test('loads 604 page starts and 240 quarter starts', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      expect(index.pageStarts, hasLength(604));
+      expect(index.quarterStarts, hasLength(240));
+      expect(index.startsFor(KhatmaDivision.halfHizb), hasLength(120));
+      expect(index.startsFor(KhatmaDivision.hizb), hasLength(60));
+    });
+
+    test('keeps exact Quran positions for daily quarter ranges', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      final range = index.rangeForDay(
+        division: KhatmaDivision.quarterHizb,
+        dayIndex: 0,
+        unitsPerDay: 3,
+      );
+      expect(range.startUnit, 1);
+      expect(range.endUnit, 3);
+      expect(range.start.surah, 1);
+      expect(range.endExclusive?.surah, 4);
+    });
+
+    test('allows multiple unit boundaries on the same Mushaf page', () {
+      final xml = fixture().replaceAll(
+        '<quarter index="2" sura="2" aya="1" />',
+        '<quarter index="2" sura="1" aya="2" />',
+      );
+      final index = KhatmaIndex.fromXml(xml);
+      expect(index.quarterStarts[0].page, index.quarterStarts[1].page);
+    });
+
+    test('rejects incomplete or out-of-order metadata', () {
+      expect(
+        () => KhatmaIndex.fromXml('<quran><page index="1" sura="1" aya="1" /></quran>'),
+        throwsFormatException,
+      );
+      final invalid = fixture().replaceFirst(
+        '<quarter index="2" sura="2" aya="1" />',
+        '<quarter index="2" sura="1" aya="1" />',
+      );
+      expect(() => KhatmaIndex.fromXml(invalid), throwsFormatException);
+    });
+
+    test('returns null end position for the final unit', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      final range = index.rangeForDay(
+        division: KhatmaDivision.hizb,
+        dayIndex: 59,
+        unitsPerDay: 1,
+      );
+      expect(range.endExclusive, isNull);
+      expect(range.endsAtMushafEnd, isTrue);
+    });
+  });
+}
