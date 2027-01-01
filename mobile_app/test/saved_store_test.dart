@@ -55,6 +55,32 @@ void main() {
     );
   });
 
+  test('linked notes keep their ayah reference when edited', () {
+    SavedStore.notes.value = [];
+    SavedStore.addAyahNote(
+      surah: 2,
+      number: 255,
+      title: 'تدبر',
+      body: 'الملاحظة الأولى',
+    );
+    final original = SavedStore.notes.value.single;
+
+    expect(SavedStore.notesForAyah(2, 255), hasLength(1));
+    SavedStore.updateNote(
+      original.id,
+      title: 'تدبر محدث',
+      body: 'الملاحظة بعد التعديل',
+    );
+
+    final updated = SavedStore.notes.value.single;
+    expect(updated.title, 'تدبر محدث');
+    expect(updated.body, 'الملاحظة بعد التعديل');
+    expect(updated.isLinkedToAyah, isTrue);
+    expect(updated.surah, 2);
+    expect(updated.number, 255);
+    expect(SavedStore.notesForAyah(2, 255), hasLength(1));
+  });
+
   test('bookmarks accept only unique pages from 1 to 604', () async {
     SavedStore.bookmarks.value = [];
     SavedStore.addBookmark(0);
