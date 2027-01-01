@@ -1,4 +1,5 @@
 name: Build TATLU Lightweight Test APK
+# Includes the integrated v2 khatma, Mushaf range, and metadata validation changes.
 
 on:
   workflow_dispatch:
