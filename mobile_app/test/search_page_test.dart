@@ -30,22 +30,30 @@ void main() {
     );
 
     await tester.tap(find.text('افتح البحث'));
-    await tester.pumpAndSettle();
+    await tester.pump();
+
+    // SearchPage loads the Quran index asynchronously. Do not use
+    // pumpAndSettle while its indeterminate progress indicator is visible.
+    for (var i = 0; i < 100 && find.byType(TextField).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.text('البحث في القرآن'), findsOneWidget);
+    expect(find.byType(TextField), findsOneWidget);
+
     await tester.enterText(find.byType(TextField), 'الحمد لله');
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     final pageLabel = find.textContaining('صفحة ');
     expect(pageLabel, findsWidgets);
 
     final label = tester.widget<Text>(pageLabel.first).data!;
-    final match = RegExp(r'صفحة (\\d+)').firstMatch(label);
+    final match = RegExp(r'صفحة (\d+)').firstMatch(label);
     expect(match, isNotNull);
     final expectedPage = int.parse(match!.group(1)!);
 
     await tester.tap(find.byType(ListTile).first);
-    await tester.pumpAndSettle();
+    await tester.pump();
 
     expect(openedPage, expectedPage);
   });
