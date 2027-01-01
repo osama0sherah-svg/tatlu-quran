@@ -117,3 +117,17 @@
 
 ## مبدأ التنفيذ
 تنفذ إعادة الهيكلة ضمن فرع مستقل، مع الحفاظ على الفرع القديم دون تغيير. يتم جمع التغييرات المتكاملة في حزمة إصدار واحدة، لكن تمر عبر اختبارات بناء وتحليل ووحدات وتكامل قبل إعلانها جاهزة. أي وظيفة تعتمد على خدمة خارجية أو بيانات اعتماد أو نشر خادم تُوسم بوضوح بأنها تحتاج إعدادًا ولا تدّعي الاكتمال قبل التحقق.
+
+
+## Visual identity preservation (mandatory)
+
+The redesign must retain the existing TATLU visual identity. Do not replace or casually adjust the established Arabic font families, typography hierarchy, palette, or light/dark appearance.
+
+- UI font: Tajawal (Regular 400, Medium 500, Bold 700, ExtraBold 800).
+- Quran text font: AmiriQuran.
+- Core palette: deep petrol #092C35, primary #10545A, turquoise #27877D, gold #D5B77C, dark gold #A37E40, ivory #FAF7EF.
+- Light surfaces: background #F5F7F4, cards #FFFFFF, secondary text #617C75.
+- Dark surfaces: background #071D23, cards #0D2B32, primary text #E8E4DA, secondary text #A4BFBA, accent #51B8A7.
+- Keep RTL layout, existing logo/wordmark treatment, and consistent rounded-card language.
+- Any new component must draw from AppColors/AppTheme and existing font declarations rather than introducing a competing palette or font family.
+- Visual changes should improve hierarchy and usability while remaining recognizably TATLU; any deliberate identity change requires explicit owner approval.
