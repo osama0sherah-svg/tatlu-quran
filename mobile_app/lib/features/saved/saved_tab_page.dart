@@ -116,7 +116,7 @@ class _SavedTabPageState extends State<SavedTabPage> {
                       overflow: TextOverflow.ellipsis,
                       textDirection: TextDirection.rtl,
                     ),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafPage(initialPage: a.page))),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafPage(initialPage: a.page, highlightSurah: a.surah, highlightAyah: a.number))),
                     trailing: IconButton(
                       tooltip: 'حذف من المفضلة',
                       icon: const Icon(Icons.delete_outline),
