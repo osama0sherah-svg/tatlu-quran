@@ -31,8 +31,6 @@ void main() {
     expect(reciter.availableSurahCount, 114);
     expect(reciter.hasSurah(114), isTrue);
   });
-}
-
 
   test('parses the documented MP3Quran v3 reciter response', () {
     final reciters = ReciterCatalog.parseApiResponse({
@@ -103,3 +101,4 @@ void main() {
 
     expect(reciters, isEmpty);
   });
+}
