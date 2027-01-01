@@ -85,6 +85,20 @@ void main() {
       expect(range.endPage, 3);
     });
 
+
+    test('changing daily amount continues after the exact completed unit', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      final range = index.rangeFromUnit(
+        division: KhatmaDivision.quarterHizb,
+        startIndex: 3,
+        unitsCount: 4,
+      );
+      expect(range.startUnit, 4);
+      expect(range.endUnit, 7);
+      expect(range.start.ayah, 4);
+      expect(range.endExclusive?.ayah, 8);
+    });
+
     test('allows multiple unit boundaries on the same Mushaf page', () {
       final xml = fixture().replaceAll(
         '<quarter index="2" sura="1" aya="2" />',
