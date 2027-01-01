@@ -124,7 +124,7 @@ class ReciterCatalog {
             .get(Uri.parse(_apiUrl), headers: {'Accept': 'application/json'})
             .timeout(const Duration(seconds: 15));
         if (response.statusCode == 200) {
-          final list = _parseApiResponse(
+          final list = parseApiResponse(
             jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>,
           );
           if (list.isNotEmpty) {
@@ -195,7 +195,8 @@ class ReciterCatalog {
     return result;
   }
 
-  static List<Reciter> _parseApiResponse(Map<String, dynamic> data) {
+  @visibleForTesting
+  static List<Reciter> parseApiResponse(Map<String, dynamic> data) {
     final source = data['reciters'] as List<dynamic>? ?? const [];
     final result = <Reciter>[];
     for (final reciterValue in source) {
