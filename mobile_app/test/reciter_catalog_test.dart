@@ -81,6 +81,46 @@ void main() {
         'https://server.example/other/018.mp3');
   });
 
+  test('ignores malformed rows and non-HTTPS audio servers', () {
+    final reciters = ReciterCatalog.parseApiResponse({
+      'reciters': [
+        'invalid row',
+        {
+          'id': 7,
+          'name': 'قارئ صالح',
+          'moshaf': [
+            null,
+            {
+              'id': 1,
+              'name': 'خادم غير آمن',
+              'server': 'http://server.example/',
+              'surah_list': '1,2',
+            },
+            {
+              'id': 2,
+              'name': 'تلاوة صالحة',
+              'server': 'https://server.example/audio',
+              'surah_list': '1,2,114',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(reciters, hasLength(1));
+    expect(reciters.single.id, '7-2');
+    expect(reciters.single.surahUrl(114),
+        'https://server.example/audio/114.mp3');
+  });
+
+  test('returns an empty list for an API error envelope', () {
+    expect(
+      ReciterCatalog.parseApiResponse({'Errors': ['temporary error']}),
+      isEmpty,
+    );
+    expect(ReciterCatalog.parseApiResponse({'reciters': 'invalid'}), isEmpty);
+  });
+
   test('ignores malformed or unavailable recitation entries', () {
     final reciters = ReciterCatalog.parseApiResponse({
       'reciters': [
