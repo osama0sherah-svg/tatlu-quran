@@ -22,15 +22,16 @@ class KhatmaRange {
     required this.endUnit,
     required this.start,
     required this.endExclusive,
+    required this.endPage,
   });
 
   final int startUnit;
   final int endUnit;
   final KhatmaPosition start;
   final KhatmaPosition? endExclusive;
+  final int endPage;
 
   int get startPage => start.page;
-  int get endPage => endExclusive?.page ?? 604;
   bool get endsAtMushafEnd => endExclusive == null;
 }
 
@@ -86,7 +87,7 @@ class KhatmaIndex {
     var pageIndex = 0;
     for (final marker in rawQuarters) {
       while (pageIndex + 1 < pages.length &&
-          _compare(pages[pageIndex + 1], marker.surah, marker.ayah) <= 0) {
+          _comparePosition(pages[pageIndex + 1], marker.surah, marker.ayah) <= 0) {
         pageIndex++;
       }
       quarters.add(KhatmaPosition(
@@ -139,11 +140,21 @@ class KhatmaIndex {
       throw RangeError('اكتملت وحدات الختمة');
     }
     final end = (first + unitsPerDay).clamp(0, units.length).toInt();
+    final endExclusive = end < units.length ? units[end] : null;
+    var endPage = 604;
+    if (endExclusive != null) {
+      final pageStart = pageStarts[endExclusive.page - 1];
+      final boundaryStartsPage = pageStart.surah == endExclusive.surah &&
+          pageStart.ayah == endExclusive.ayah;
+      endPage = boundaryStartsPage ? endExclusive.page - 1 : endExclusive.page;
+      if (endPage < units[first].page) endPage = units[first].page;
+    }
     return KhatmaRange(
       startUnit: first + 1,
       endUnit: end,
       start: units[first],
-      endExclusive: end < units.length ? units[end] : null,
+      endExclusive: endExclusive,
+      endPage: endPage,
     );
   }
 
@@ -166,8 +177,9 @@ class KhatmaIndex {
         throw FormatException('علامة $name غير صالحة عند الموضع ${i + 1}');
       }
       if (i > 0 &&
-          _compare(
-                (surah: markers[i - 1].surah, ayah: markers[i - 1].ayah),
+          _compareValues(
+                markers[i - 1].surah,
+                markers[i - 1].ayah,
                 marker.surah,
                 marker.ayah,
               ) >=
@@ -177,12 +189,16 @@ class KhatmaIndex {
     }
   }
 
-  static int _compare(dynamic previous, int surah, int ayah) {
-    final previousSurah = previous.surah as int;
-    final previousAyah = previous.ayah as int;
-    if (previousSurah != surah) {
-      return previousSurah.compareTo(surah);
-    }
+  static int _comparePosition(KhatmaPosition previous, int surah, int ayah) =>
+      _compareValues(previous.surah, previous.ayah, surah, ayah);
+
+  static int _compareValues(
+    int previousSurah,
+    int previousAyah,
+    int surah,
+    int ayah,
+  ) {
+    if (previousSurah != surah) return previousSurah.compareTo(surah);
     return previousAyah.compareTo(ayah);
   }
 }
