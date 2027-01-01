@@ -6,7 +6,16 @@ import '../../core/quran/quran_repository.dart';
 
 /// صفحة البحث. عند الضغط على نتيجة ترجع رقم الصفحة للشاشة التي فتحتها.
 class SearchPage extends StatefulWidget {
-  const SearchPage({super.key});
+  const SearchPage({
+    super.key,
+    this.ayahLoader,
+    this.metadataLoader,
+  });
+
+  /// Optional asset loaders keep the page testable without platform-channel
+  /// asset reads inside Flutter's widget-test fake-async zone.
+  final Future<List<Ayah>> Function()? ayahLoader;
+  final Future<String> Function()? metadataLoader;
 
   @override
   State<SearchPage> createState() => _SearchPageState();
@@ -44,8 +53,9 @@ class _SearchPageState extends State<SearchPage> {
   }
 
   Future<void> _load() async {
-    final ayahs = await _repo.loadAyahs();
-    final xml = await rootBundle.loadString(QuranRepository.metadataAssetPath);
+    final ayahs = await (widget.ayahLoader ?? _repo.loadAyahs)();
+    final xml = await (widget.metadataLoader ??
+        () => rootBundle.loadString(QuranRepository.metadataAssetPath))();
     for (final match in _surahTag.allMatches(xml)) {
       _surahNames[int.parse(match.group(1)!)] = match.group(2)!;
     }
