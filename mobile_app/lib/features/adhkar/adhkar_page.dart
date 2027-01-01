@@ -178,33 +178,67 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Future<void> _increment(int index, AdhkarItem item) async {
+    final section = _section;
+    final sectionKey = section.name;
     final next = item.isOpenCounter
         ? (_count(index) + 1).clamp(0, 2147483647).toInt()
         : (_count(index) + 1).clamp(0, item.repeatCount).toInt();
     if (next == _count(index)) return;
 
     var nextIndex = index;
+    List<AdhkarItem>? sectionItems;
     if (!item.isOpenCounter && next >= item.repeatCount) {
       nextIndex = index + 1;
       final loaded = await _loading;
-      final items = _items(loaded.collection);
-      while (nextIndex < items.length) {
-        final candidate = items[nextIndex];
-        if (candidate.isOpenCounter || _count(nextIndex) < candidate.repeatCount) {
+      sectionItems = _itemsForSection(loaded.collection, section);
+      while (nextIndex < sectionItems.length) {
+        final candidate = sectionItems[nextIndex];
+        if (candidate.isOpenCounter ||
+            AdhkarProgressStore.get(sectionKey, nextIndex) < candidate.repeatCount) {
           break;
         }
         nextIndex++;
       }
     }
 
-    if (!mounted) return;
+    await AdhkarProgressStore.set(sectionKey, index, next);
+    if (!mounted || _section != section) return;
+
+    final completedSection = !item.isOpenCounter &&
+        next >= item.repeatCount &&
+        sectionItems != null &&
+        nextIndex >= sectionItems.length &&
+        sectionItems.asMap().entries.every((entry) {
+          final candidate = entry.value;
+          if (candidate.isOpenCounter) return true;
+          final count = entry.key == index
+              ? next
+              : AdhkarProgressStore.get(sectionKey, entry.key);
+          return count >= candidate.repeatCount;
+        });
+
+    if (completedSection) {
+      setState(() {
+        for (var i = 0; i < sectionItems.length; i++) {
+          _progress.remove('$sectionKey:$i');
+        }
+        _activeIndex = 0;
+      });
+      await AdhkarProgressStore.reset(sectionKey);
+      if (mounted && _section == section) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('أتممت أذكار هذا القسم، وتم تصفير العداد تلقائيًا.')),
+        );
+      }
+      return;
+    }
+
     setState(() {
-      _progress['$_sectionKey:$index'] = next;
+      _progress['$sectionKey:$index'] = next;
       if (!item.isOpenCounter && next >= item.repeatCount) {
         _activeIndex = nextIndex;
       }
     });
-    await AdhkarProgressStore.set(_sectionKey, index, next);
   }
 
   Future<void> _resetProgress() async {
