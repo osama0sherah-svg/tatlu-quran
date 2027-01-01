@@ -15,7 +15,11 @@ String fixture() {
     240,
     (i) => '<quarter index="${i + 1}" sura="1" aya="${i + 1}" />',
   ).join('\n');
-  return '<quran><suras>$suras</suras><pages>$pages</pages><quarters>$quarters</quarters></quran>';
+  final juz = List<String>.generate(
+    30,
+    (i) => '<juz index="${i + 1}" sura="1" aya="${(i * 10) + 1}" />',
+  ).join('\n');
+  return '<quran><suras>$suras</suras><pages>$pages</pages><quarters>$quarters</quarters><juzs>$juz</juzs></quran>';
 }
 
 void main() {
@@ -27,6 +31,8 @@ void main() {
       final index = KhatmaIndex.fromXml(xml);
       expect(index.pageStarts, hasLength(604));
       expect(index.quarterStarts, hasLength(240));
+      expect(index.juzStarts, hasLength(30));
+      expect(index.startsFor(KhatmaDivision.juz), hasLength(30));
       expect(index.startsFor(KhatmaDivision.halfHizb), hasLength(120));
       expect(index.startsFor(KhatmaDivision.hizb), hasLength(60));
     });
@@ -61,6 +67,22 @@ void main() {
       expect(range.start.surah, 1);
       expect(range.endExclusive?.surah, 1);
       expect(range.endExclusive?.ayah, 4);
+    });
+
+
+    test('three daily juz resolve to their exact Quran position and pages', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      final range = index.rangeForDay(
+        division: KhatmaDivision.juz,
+        dayIndex: 0,
+        unitsPerDay: 3,
+      );
+      expect(range.startUnit, 1);
+      expect(range.endUnit, 3);
+      expect(range.start.ayah, 1);
+      expect(range.endExclusive?.ayah, 31);
+      expect(range.startPage, 1);
+      expect(range.endPage, 3);
     });
 
     test('allows multiple unit boundaries on the same Mushaf page', () {
