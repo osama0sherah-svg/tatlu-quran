@@ -374,7 +374,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
           final section = _AdhkarSection.values[index];
           final items = _itemsForSection(collection, section);
           final completed = _completedCount(items, section);
-          final total = items.where((item) => !item.isOpenCounter).length;
+          final total = items.where((item) => item.hasRepeatTarget).length;
           return Card(
             clipBehavior: Clip.antiAlias,
             child: InkWell(
