@@ -197,7 +197,9 @@ class ReciterCatalog {
 
   @visibleForTesting
   static List<Reciter> parseApiResponse(Map<String, dynamic> data) {
-    final source = data['reciters'] as List<dynamic>? ?? const [];
+    final sourceValue = data['reciters'];
+    if (sourceValue is! List) return const [];
+    final source = sourceValue;
     final result = <Reciter>[];
     for (final reciterValue in source) {
       if (reciterValue is! Map) continue;
