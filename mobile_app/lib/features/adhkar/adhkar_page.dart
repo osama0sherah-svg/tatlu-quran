@@ -473,7 +473,15 @@ class _AdhkarPageState extends State<AdhkarPage> {
               textDirection: TextDirection.rtl,
               style: const TextStyle(fontSize: 18, height: 1.9),
             ),
-            if (item.narrator != null || item.source.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Chip(
+                avatar: Icon(item.isOpenCounter ? Icons.touch_app_outlined : Icons.repeat, size: 18),
+                label: Text(item.isOpenCounter ? 'عداد مفتوح' : item.repeatCount == 1 ? 'يُقال مرة واحدة' : 'يُكرر ${item.repeatCount} مرة'),
+              ),
+            ),
+            if (item.narrator != null || item.source.isNotEmpty || item.repeatSource != null) ...[
               const SizedBox(height: 12),
               if (item.narrator != null)
                 Text(
@@ -482,16 +490,28 @@ class _AdhkarPageState extends State<AdhkarPage> {
                 ),
               if (item.source.isNotEmpty)
                 Text(
-                  item.source,
+                  'المصدر: ${item.source}',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
+              if (item.repeatSource != null && item.repeatSource!.isNotEmpty)
+                Text(
+                  'دليل عدد التكرار: ${item.repeatSource}',
+                  style: Theme.of(context).textTheme.bodySmall,
+                ),
+            ],
+            if (!item.isOpenCounter && item.repeatCount > 1) ...[
+              const SizedBox(height: 8),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(minHeight: 7, value: count / item.repeatCount),
+              ),
             ],
             const SizedBox(height: 12),
             Row(
               children: [
                 Expanded(
                   child: Text(
-                    item.isOpenCounter ? 'العدد المسجل: $count' : 'عدد التكرارات المطلوب: ${item.repeatCount} • أتممت: $count',
+                    item.isOpenCounter ? 'العدد المسجل: $count' : 'المطلوب: ${item.repeatCount} • أتممت: $count',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
