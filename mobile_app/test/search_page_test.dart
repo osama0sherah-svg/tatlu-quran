@@ -42,7 +42,11 @@ void main() {
     await tester.pump();
 
     // Assets are preloaded above; allow the FutureBuilder to rebuild.
-    await tester.pumpAndSettle();
+    // Do not use pumpAndSettle: autofocus/focus transitions can keep frames
+    // scheduled even after the search data is ready. Wait for the actual UI.
+    for (var i = 0; i < 30 && find.byType(TextField).evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
 
     expect(find.text('البحث في القرآن'), findsOneWidget);
     expect(
@@ -53,6 +57,7 @@ void main() {
 
     await tester.enterText(find.byType(TextField), 'الحمد لله');
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
 
     final pageLabel = find.textContaining('صفحة ');
     expect(pageLabel, findsWidgets);
