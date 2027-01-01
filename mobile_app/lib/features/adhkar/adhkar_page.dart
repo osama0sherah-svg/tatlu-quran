@@ -491,14 +491,14 @@ class _AdhkarPageState extends State<AdhkarPage> {
               children: [
                 Expanded(
                   child: Text(
-                    item.isOpenCounter ? 'العدد: $count' : 'التكرار: $count / ${item.repeatCount}',
+                    item.isOpenCounter ? 'العدد المسجل: $count' : 'عدد التكرار المطلوب: ${item.repeatCount} مرات • أتممت: $count',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
                 FilledButton.icon(
                   onPressed: done ? null : () => _increment(index, item),
                   icon: Icon(done ? Icons.check : Icons.add),
-                  label: Text(done ? 'اكتمل' : item.isOpenCounter ? 'سبّح +1' : 'تسجيل التكرار'),
+                  label: Text(done ? 'اكتمل' : item.isOpenCounter ? 'سبّح +1' : 'سجّل مرة'),
                 ),
               ],
             ),
