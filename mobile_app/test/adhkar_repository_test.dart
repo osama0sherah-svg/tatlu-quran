@@ -10,9 +10,12 @@ void main() {
     final single = AdhkarItem.fromJson({'text': 'ذكر'});
 
     expect(repeated.repeatCount, 3);
+    expect(repeated.hasRepeatTarget, isTrue);
     expect(single.repeatCount, 1);
+    expect(single.hasRepeatTarget, isFalse);
     final open = AdhkarItem.fromJson({'text': 'سبحان الله', 'isOpenCounter': true});
     expect(open.isOpenCounter, isTrue);
+    expect(open.hasRepeatTarget, isFalse);
   });
 
   test('loads morning and evening adhkar from the bundled asset', () async {
