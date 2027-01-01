@@ -1,11 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:tatlu_quran/core/quran/quran_repository.dart';
 import 'package:tatlu_quran/features/search/search_page.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('search result opens the matching Mushaf page', (tester) async {
+    // Load bundled assets outside fake async so the page's FutureBuilder can
+    // observe completed asset reads in the widget test environment.
+    await tester.runAsync(() async {
+      await QuranRepository().loadAyahs();
+      await rootBundle.loadString(QuranRepository.metadataAssetPath);
+    });
+
     int? openedPage;
 
     await tester.pumpWidget(
@@ -32,11 +41,8 @@ void main() {
     await tester.tap(find.text('افتح البحث'));
     await tester.pump();
 
-    // SearchPage loads the Quran index asynchronously. Do not use
-    // pumpAndSettle while its indeterminate progress indicator is visible.
-    for (var i = 0; i < 100 && find.byType(TextField).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    // Assets are preloaded above; allow the FutureBuilder to rebuild.
+    await tester.pumpAndSettle();
 
     expect(find.text('البحث في القرآن'), findsOneWidget);
     expect(
