@@ -73,7 +73,8 @@ class KhatmaPlan {
     if (startIndex >= totalUnits) {
       throw RangeError('The khatma plan is already complete.');
     }
-    final endExclusive = (startIndex + unitsPerDay).clamp(0, totalUnits);
+    final endExclusive =
+        (startIndex + unitsPerDay).clamp(0, totalUnits).toInt();
     final startPage = unitStartPages[startIndex];
     final endPage = endExclusive < totalUnits
         ? unitStartPages[endExclusive] - 1
