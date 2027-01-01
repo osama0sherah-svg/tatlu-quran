@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/quran/quran_repository.dart';
 import '../../core/saved/saved_store.dart';
+import '../quran/mushaf_page.dart';
 
 class NotesPage extends StatelessWidget {
   const NotesPage({super.key});
@@ -11,6 +13,40 @@ class NotesPage extends StatelessWidget {
         builder: (_) => NoteEditPage(existing: existing),
       ),
     );
+  }
+
+  Future<void> _openLinkedAyah(BuildContext context, AyahNote note) async {
+    final surah = note.surah;
+    final number = note.number;
+    if (surah == null || number == null) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      final repository = QuranRepository();
+      await repository.loadAyahs();
+      final ayah = repository.ayahByReference(surah, number);
+      if (!context.mounted) return;
+      if (ayah == null) {
+        messenger.showSnackBar(
+          const SnackBar(content: Text('تعذر العثور على الآية المرتبطة بالملاحظة.')),
+        );
+        return;
+      }
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MushafPage(
+            initialPage: ayah.page,
+            highlightSurah: ayah.surah,
+            highlightAyah: ayah.number,
+          ),
+        ),
+      );
+    } catch (_) {
+      if (!context.mounted) return;
+      messenger.showSnackBar(
+        const SnackBar(content: Text('تعذر فتح موضع الآية. حاول مجددًا.')),
+      );
+    }
   }
 
   Future<void> _confirmDelete(BuildContext context, AyahNote note) async {
@@ -77,15 +113,35 @@ class NotesPage extends StatelessWidget {
                     note.title.isEmpty ? 'بدون عنوان' : note.title,
                   ),
                   subtitle: Text(
-                    note.body,
+                    [
+                      if (note.isLinkedToAyah)
+                        'مرتبطة بالقرآن: سورة ${note.surah} - آية ${note.number}',
+                      note.body,
+                    ].join(' • '),
                     maxLines: 3,
                     overflow: TextOverflow.ellipsis,
                   ),
                   onTap: () => _openEditor(context, note),
-                  trailing: IconButton(
-                    tooltip: 'حذف الملاحظة',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => _confirmDelete(context, note),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (note.isLinkedToAyah)
+                        IconButton(
+                          tooltip: 'فتح موضع الآية في المصحف',
+                          icon: const Icon(Icons.menu_book_outlined),
+                          onPressed: () => _openLinkedAyah(context, note),
+                        ),
+                      IconButton(
+                        tooltip: 'تعديل الملاحظة',
+                        icon: const Icon(Icons.edit_outlined),
+                        onPressed: () => _openEditor(context, note),
+                      ),
+                      IconButton(
+                        tooltip: 'حذف الملاحظة',
+                        icon: const Icon(Icons.delete_outline),
+                        onPressed: () => _confirmDelete(context, note),
+                      ),
+                    ],
                   ),
                 ),
               );
