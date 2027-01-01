@@ -6,7 +6,7 @@ import '../adhkar/adhkar_page.dart';
 import '../audio/surah_selection_page.dart';
 import '../khatma/khatma_page.dart';
 import '../more/more_tab_page.dart';
-import '../quran/quran_reading_page.dart';
+import '../quran/mushaf_page.dart';
 import '../quran/quran_tab_page.dart';
 import '../reciters/reciters_page.dart';
 import '../saved/saved_tab_page.dart';
@@ -59,7 +59,7 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute<int>(builder: (_) => const SearchPage()),
     );
     if (page == null || !mounted) return;
-    _push(QuranReadingPage(initialPage: page));
+    _push(MushafPage(initialPage: page));
   }
 
   Future<void> _openRecitations() async {
@@ -293,7 +293,7 @@ class _HomePageState extends State<HomePage> {
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () => _push(QuranReadingPage(initialPage: page)),
+        onTap: () => _push(MushafPage(initialPage: page)),
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
