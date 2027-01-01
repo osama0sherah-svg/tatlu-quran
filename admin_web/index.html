@@ -32,6 +32,7 @@
         <button class="nav-item" data-view="reciters">القراء والتلاوات</button>
         <button class="nav-item" data-view="announcements">الإشعارات والإعلانات</button>
         <button class="nav-item" data-view="settings">إعدادات التطبيق</button>
+        <button class="nav-item" data-view="audit">سجل التدقيق</button>
       </nav>
       <button id="logoutButton" class="secondary-button logout">تسجيل الخروج</button>
     </aside>
@@ -110,6 +111,14 @@
           </form>
         </article>
         <article class="panel"><h2>الإعدادات الحالية</h2><div id="settingsList" class="item-list"></div></article>
+      </section>
+
+      <section id="view-audit" class="view" hidden>
+        <article class="panel">
+          <div class="panel-heading"><h2>سجل أنشطة الإدارة</h2><button id="refreshAudit" class="secondary-button" onclick="location.reload()">تحديث</button></div>
+          <div class="table-wrap"><table><thead><tr><th>العملية</th><th>نوع السجل</th><th>المعرّف</th><th>المدير</th><th>التاريخ</th></tr></thead><tbody id="auditTable"></tbody></table></div>
+          <p class="muted small">يعرض هذا القسم الأحداث التي تم تسجيلها في قاعدة البيانات. لا تظهر فيه بيانات المستخدمين الخاصة.</p>
+        </article>
       </section>
       <p id="appMessage" class="message" role="status"></p>
     </main>
