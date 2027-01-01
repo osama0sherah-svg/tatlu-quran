@@ -101,10 +101,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
         ? _pendingUnitsPerDay!
         : _perDay(starts.length);
     if (_completed >= starts.length) return;
-    final range = index.rangeForDay(
+    final range = index.rangeFromUnit(
       division: _division,
-      dayIndex: _completed ~/ perDay,
-      unitsPerDay: perDay,
+      startIndex: _completed,
+      unitsCount: perDay,
     );
     // نحفظ حالة الورد قبل فتح المصحف؛ وإذا عاد المستخدم لاحقًا
     // أو أُغلق التطبيق، يستطيع استكمال الورد نفسه دون فقد التقدم.
@@ -133,10 +133,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
     if (!_pending) return;
     final starts = index.startsFor(_division);
     final perDay = _pendingUnitsPerDay ?? _perDay(starts.length);
-    final range = index.rangeForDay(
+    final range = index.rangeFromUnit(
       division: _division,
-      dayIndex: _completed ~/ perDay,
-      unitsPerDay: perDay,
+      startIndex: _completed,
+      unitsCount: perDay,
     );
     setState(() {
       _completed = range.endUnit;
@@ -252,12 +252,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
     final finished = done >= total;
     final range = finished
         ? null
-        : index.rangeForDay(
+        : index.rangeFromUnit(
             division: _division,
-            dayIndex: done ~/ (_pending && _pendingUnitsPerDay != null
-                ? _pendingUnitsPerDay!
-                : perDay),
-            unitsPerDay: _pending && _pendingUnitsPerDay != null
+            startIndex: done,
+            unitsCount: _pending && _pendingUnitsPerDay != null
                 ? _pendingUnitsPerDay!
                 : perDay,
           );
