@@ -129,3 +129,54 @@ revoke all on function public.tatlu_has_permission(text) from public;
 grant execute on function public.tatlu_has_permission(text) to anon, authenticated;
 
 -- Explicitly document that Quran and tafsir assets are immutable from this console.
+
+-- Record privileged changes without copying sensitive row contents into the audit log.
+create or replace function public.log_tatlu_admin_change()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  changed_row jsonb;
+  changed_id text;
+begin
+  if tg_op = 'DELETE' then
+    changed_row := to_jsonb(old);
+  else
+    changed_row := to_jsonb(new);
+  end if;
+
+  changed_id := coalesce(
+    changed_row ->> 'id',
+    changed_row ->> 'key'
+  );
+
+  insert into public.admin_audit_log(
+    admin_id, action, entity_type, entity_id, details
+  ) values (
+    auth.uid(), lower(tg_op), tg_table_name, changed_id,
+    jsonb_build_object('source', 'admin_console')
+  );
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists audit_reciters_changes on public.reciters;
+create trigger audit_reciters_changes
+after insert or update or delete on public.reciters
+for each row execute function public.log_tatlu_admin_change();
+
+drop trigger if exists audit_announcements_changes on public.announcements;
+create trigger audit_announcements_changes
+after insert or update or delete on public.announcements
+for each row execute function public.log_tatlu_admin_change();
+
+drop trigger if exists audit_app_settings_changes on public.app_settings;
+create trigger audit_app_settings_changes
+after insert or update or delete on public.app_settings
+for each row execute function public.log_tatlu_admin_change();
