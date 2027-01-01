@@ -11,7 +11,7 @@ const roleViews = {
   owner: ["stats", "users", "reciters", "announcements", "settings", "audit"],
   admin: ["stats", "users", "reciters", "announcements", "settings", "audit"],
   app_manager: ["stats", "users", "reciters", "announcements", "settings", "audit"],
-  content_manager: ["stats", "reciters", "announcements", "audit"],
+  content_manager: ["stats", "reciters", "announcements"],
   support: ["stats", "users"],
   auditor: ["stats", "audit"],
 };
