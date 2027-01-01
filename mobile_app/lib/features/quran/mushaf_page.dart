@@ -12,9 +12,10 @@ import 'ayah_sheet.dart';
 import 'mushaf_svg_page.dart';
 
 class MushafPage extends StatefulWidget {
-  const MushafPage({super.key, this.initialPage});
+  const MushafPage({super.key, this.initialPage, this.maxPage = totalPages});
 
   final int? initialPage;
+  final int maxPage;
   static const int totalPages = 604;
   @override
   State<MushafPage> createState() => _MushafPageState();
@@ -36,7 +37,7 @@ class _MushafPageState extends State<MushafPage> {
   void initState() {
     super.initState();
     _currentPage = (widget.initialPage ?? LastReadingStore.page)
-        .clamp(1, MushafPage.totalPages)
+        .clamp(1, widget.maxPage.clamp(1, MushafPage.totalPages))
         .toInt();
     _fontSize = LastReadingStore.fontSize.clamp(16, 32).toDouble();
     _controller = PageController(initialPage: _currentPage - 1);
@@ -86,7 +87,7 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   void _goToPage(int page) {
-    final safePage = page.clamp(1, MushafPage.totalPages).toInt();
+    final safePage = page.clamp(1, widget.maxPage.clamp(1, MushafPage.totalPages)).toInt();
     _controller.jumpToPage(safePage - 1);
     setState(() => _currentPage = safePage);
     unawaited(LastReadingStore.savePage(safePage));
@@ -269,7 +270,7 @@ class _MushafPageState extends State<MushafPage> {
           ),
           body: PageView.builder(
             controller: _controller,
-            itemCount: MushafPage.totalPages,
+            itemCount: widget.maxPage.clamp(1, MushafPage.totalPages),
             onPageChanged: (index) {
               final page = index + 1;
               setState(() => _currentPage = page);
@@ -287,12 +288,12 @@ class _MushafPageState extends State<MushafPage> {
               Expanded(
                 child: TextButton(
                   onPressed: _showJumpDialog,
-                  child: Text('صفحة $_currentPage من 604'),
+                  child: Text('صفحة $_currentPage من ${widget.maxPage.clamp(1, MushafPage.totalPages)}'),
                 ),
               ),
               IconButton(
                 tooltip: 'الصفحة التالية',
-                onPressed: _currentPage < 604 ? () => _goToPage(_currentPage + 1) : null,
+                onPressed: _currentPage < widget.maxPage ? () => _goToPage(_currentPage + 1) : null,
                 icon: const Icon(Icons.chevron_left),
               ),
             ]),
