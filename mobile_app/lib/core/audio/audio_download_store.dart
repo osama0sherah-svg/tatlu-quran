@@ -131,11 +131,9 @@ class AudioDownloadStore {
       throw StateError('السورة غير متاحة للقارئ المختار.');
     }
 
-    final response = await http
-        .get(Uri.parse(reciter.surahUrl(surah)))
-        .timeout(const Duration(minutes: 4));
-    if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-      throw HttpException('تعذر تنزيل ملف التلاوة (${response.statusCode}).');
+    final uri = Uri.parse(reciter.surahUrl(surah));
+    if (uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const HttpException('رابط التلاوة غير آمن أو غير صالح.');
     }
 
     final directory = await _directory();
@@ -143,7 +141,52 @@ class AudioDownloadStore {
     final file = File(
       "${directory.path}/${safeId}_${surah.toString().padLeft(3, '0')}.mp3",
     );
-    await file.writeAsBytes(response.bodyBytes, flush: true);
+    final temporaryFile = File('${file.path}.part');
+    final client = http.Client();
+    IOSink? sink;
+    var downloadedBytes = 0;
+
+    try {
+      final request = http.Request('GET', uri);
+      request.headers['Accept'] = 'audio/mpeg,audio/*;q=0.9,*/*;q=0.1';
+      final response = await client.send(request).timeout(
+        const Duration(minutes: 4),
+      );
+      if (response.statusCode != 200) {
+        throw HttpException(
+          'تعذر تنزيل ملف التلاوة (${response.statusCode}).',
+          uri: uri,
+        );
+      }
+
+      sink = temporaryFile.openWrite();
+      await for (final chunk in response.stream.timeout(
+        const Duration(minutes: 4),
+      )) {
+        downloadedBytes += chunk.length;
+        sink.add(chunk);
+      }
+      await sink.flush();
+      await sink.close();
+      sink = null;
+
+      if (downloadedBytes == 0 ||
+          (response.contentLength != null &&
+              response.contentLength! > 0 &&
+              downloadedBytes != response.contentLength)) {
+        throw const HttpException('ملف التلاوة غير مكتمل أو فارغ.');
+      }
+
+      await temporaryFile.rename(file.path);
+    } catch (_) {
+      await sink?.close();
+      if (await temporaryFile.exists()) {
+        await temporaryFile.delete();
+      }
+      rethrow;
+    } finally {
+      client.close();
+    }
 
     final entry = DownloadedSurah(
       reciterId: reciter.id,
@@ -152,7 +195,7 @@ class AudioDownloadStore {
       surahName: surahName,
       path: file.path,
       downloadedAt: DateTime.now(),
-      bytes: response.bodyBytes.length,
+      bytes: downloadedBytes,
     );
 
     final entries = await _readIndex();
