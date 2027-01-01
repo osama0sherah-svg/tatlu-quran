@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/quran/last_reading_store.dart';
 import '../../core/theme/app_theme.dart';
 import '../adhkar/adhkar_page.dart';
 import '../audio/surah_selection_page.dart';
@@ -40,8 +41,8 @@ class _HomePageState extends State<HomePage> {
 
   static const List<_ServiceItem> _services = [
     _ServiceItem('المصحف', 'القراءة بالرسم العثماني', Icons.menu_book_rounded),
-    _ServiceItem('التلاوات', 'الاستماع والتنزيل', Icons.headphones_rounded),
-    _ServiceItem('البحث', 'ابحث في القرآن', Icons.search_rounded),
+    _ServiceItem('التلاوات', 'الاستماع إلى القراء', Icons.headphones_rounded),
+    _ServiceItem('البحث', 'ابحث في القرآن الكريم', Icons.search_rounded),
     _ServiceItem('التفسير', 'التفسير والتدبر', Icons.auto_stories_outlined),
     _ServiceItem('الأذكار', 'أذكار وأدعية', Icons.wb_twilight),
     _ServiceItem('التسبيح', 'مسبحة إلكترونية', Icons.adjust),
@@ -53,7 +54,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  /// يفتح البحث، وإذا اختار المستخدم نتيجة يفتح القارئ على صفحتها.
   Future<void> _openSearch() async {
     final page = await Navigator.of(context).push<int>(
       MaterialPageRoute<int>(builder: (_) => const SearchPage()),
@@ -90,15 +90,7 @@ class _HomePageState extends State<HomePage> {
       case 'الأذكار':
         _push(const AdhkarPage());
         return;
-      default:
-        _showComingSoon(title);
     }
-  }
-
-  void _showComingSoon(String name) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$name: قريبًا في المرحلة القادمة')),
-    );
   }
 
   @override
@@ -177,44 +169,161 @@ class _HomePageState extends State<HomePage> {
     final accent = isDark ? AppColors.nightAccent : AppColors.darkGold;
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'فَيَطْمَئِنُّ قَلْبُكَ',
             style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
               color: textColor,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 5),
           Text(
-            'اختر ما تريد أن تبدأ به',
+            'اجعل لك مع القرآن وردًا كل يوم',
             style: TextStyle(fontSize: 14, color: secondaryColor),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 18),
+          _buildDailyWirdCard(cardColor, textColor, secondaryColor, accent),
+          const SizedBox(height: 12),
+          _buildContinueReadingCard(
+            cardColor, textColor, secondaryColor, accent,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'أقسام تَتْلُو',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: textColor,
+            ),
+          ),
+          const SizedBox(height: 12),
           GridView.count(
             crossAxisCount: 2,
             crossAxisSpacing: 12,
             mainAxisSpacing: 12,
-            childAspectRatio: 1.25,
+            childAspectRatio: 1.3,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
             children: _services
                 .map((item) => _buildServiceCard(
-                      item,
-                      cardColor,
-                      textColor,
-                      secondaryColor,
-                      accent,
+                      item, cardColor, textColor, secondaryColor, accent,
                     ))
                 .toList(),
           ),
-          const SizedBox(height: 12),
-          _buildKhatmaCard(cardColor, textColor, secondaryColor, accent),
         ],
+      ),
+    );
+  }
+
+  Widget _buildDailyWirdCard(
+    Color cardColor,
+    Color textColor,
+    Color secondaryColor,
+    Color accent,
+  ) {
+    return Material(
+      color: AppColors.primary,
+      borderRadius: BorderRadius.circular(20),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _push(const KhatmaPage()),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: AppColors.ivory.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.auto_stories_rounded,
+                  color: AppColors.gold,
+                  size: 29,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'وردك اليومي',
+                      style: TextStyle(
+                        color: AppColors.ivory,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    SizedBox(height: 5),
+                    Text(
+                      'تابع ختمتك وأكمل وردك اليوم',
+                      style: TextStyle(
+                        color: AppColors.ivory,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.chevron_left, color: AppColors.gold, size: 28),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildContinueReadingCard(
+    Color cardColor,
+    Color textColor,
+    Color secondaryColor,
+    Color accent,
+  ) {
+    final page = LastReadingStore.page;
+    return Material(
+      color: cardColor,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _push(QuranReadingPage(initialPage: page)),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Icon(Icons.bookmark_added_outlined, color: accent, size: 27),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'متابعة القراءة',
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'آخر موضع قراءة محفوظ: صفحة $page',
+                      style: TextStyle(color: secondaryColor, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_left, color: secondaryColor),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -252,51 +361,6 @@ class _HomePageState extends State<HomePage> {
               Text(
                 item.subtitle,
                 style: TextStyle(fontSize: 12, color: secondaryColor),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildKhatmaCard(
-    Color cardColor,
-    Color textColor,
-    Color secondaryColor,
-    Color accent,
-  ) {
-    return Material(
-      color: cardColor,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: () => _push(const KhatmaPage()),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Icon(Icons.event_note_outlined, color: accent, size: 30),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'الختمة ومتابعة الإنجاز',
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
-                        color: textColor,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'تابع وردك اليومي وتقدمك في الختمة',
-                      style: TextStyle(fontSize: 12, color: secondaryColor),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
