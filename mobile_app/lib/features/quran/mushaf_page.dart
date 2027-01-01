@@ -12,9 +12,10 @@ import 'ayah_sheet.dart';
 import 'mushaf_svg_page.dart';
 
 class MushafPage extends StatefulWidget {
-  const MushafPage({super.key, this.initialPage, this.maxPage = totalPages});
+  const MushafPage({super.key, this.initialPage, this.minPage = 1, this.maxPage = totalPages});
 
   final int? initialPage;
+  final int minPage;
   final int maxPage;
   static const int totalPages = 604;
   @override
@@ -33,14 +34,17 @@ class _MushafPageState extends State<MushafPage> {
   int _currentPage = 1;
   double _fontSize = 21;
 
+  int get _minPage => widget.minPage.clamp(1, _maxPage).toInt();
+  int get _maxPage => widget.maxPage.clamp(1, MushafPage.totalPages).toInt();
+
   @override
   void initState() {
     super.initState();
     _currentPage = (widget.initialPage ?? LastReadingStore.page)
-        .clamp(1, widget.maxPage.clamp(1, MushafPage.totalPages))
+        .clamp(_minPage, _maxPage)
         .toInt();
     _fontSize = LastReadingStore.fontSize.clamp(16, 32).toDouble();
-    _controller = PageController(initialPage: _currentPage - 1);
+    _controller = PageController(initialPage: _currentPage - _minPage);
     unawaited(LastReadingStore.savePage(_currentPage));
     _loading = _load();
   }
@@ -87,7 +91,7 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   void _goToPage(int page) {
-    final safePage = page.clamp(1, widget.maxPage.clamp(1, MushafPage.totalPages)).toInt();
+    final safePage = page.clamp(_minPage, _maxPage).toInt();
     _controller.jumpToPage(safePage - 1);
     setState(() => _currentPage = safePage);
     unawaited(LastReadingStore.savePage(safePage));
@@ -103,7 +107,7 @@ class _MushafPageState extends State<MushafPage> {
           controller: input,
           keyboardType: TextInputType.number,
           autofocus: true,
-          decoration: const InputDecoration(hintText: '1 - 604'),
+          decoration: InputDecoration(hintText: '$_minPage - $_maxPage'),
           onSubmitted: (_) => Navigator.pop(
             dialogContext,
             int.tryParse(input.text.trim()),
@@ -270,19 +274,19 @@ class _MushafPageState extends State<MushafPage> {
           ),
           body: PageView.builder(
             controller: _controller,
-            itemCount: widget.maxPage.clamp(1, MushafPage.totalPages),
+            itemCount: _maxPage - _minPage + 1,
             onPageChanged: (index) {
-              final page = index + 1;
+              final page = index + _minPage;
               setState(() => _currentPage = page);
               unawaited(LastReadingStore.savePage(page));
             },
-            itemBuilder: (context, index) => _buildPage(index + 1, isDark),
+            itemBuilder: (context, index) => _buildPage(index + _minPage, isDark),
           ),
           bottomNavigationBar: SafeArea(
             child: Row(children: [
               IconButton(
                 tooltip: 'الصفحة السابقة',
-                onPressed: _currentPage > 1 ? () => _goToPage(_currentPage - 1) : null,
+                onPressed: _currentPage > _minPage ? () => _goToPage(_currentPage - 1) : null,
                 icon: const Icon(Icons.chevron_right),
               ),
               Expanded(
