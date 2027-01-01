@@ -18,6 +18,8 @@ class MushafSvgPage extends StatefulWidget {
     required this.fallback,
     required this.isDark,
     required this.zoom,
+    this.highlightSurah,
+    this.highlightAyah,
   });
 
   final int pageNumber;
@@ -26,6 +28,8 @@ class MushafSvgPage extends StatefulWidget {
   final Widget fallback;
   final bool isDark;
   final double zoom;
+  final int? highlightSurah;
+  final int? highlightAyah;
 
   @override
   State<MushafSvgPage> createState() => _MushafSvgPageState();
@@ -187,6 +191,16 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
           return const Center(child: CircularProgressIndicator());
         }
         final data = snapshot.data!;
+        _AyahRegion? highlightedRegion;
+        if (widget.highlightSurah != null && widget.highlightAyah != null) {
+          for (final region in data.regions) {
+            if (region.surah == widget.highlightSurah &&
+                region.ayah == widget.highlightAyah) {
+              highlightedRegion = region;
+              break;
+            }
+          }
+        }
         return LayoutBuilder(
           builder: (context, constraints) {
             final aspectRatio = data.viewBox.width / data.viewBox.height;
@@ -214,11 +228,24 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
                     child: GestureDetector(
                       behavior: HitTestBehavior.opaque,
                       onTapUp: (details) => _handleTap(details, size, data),
-                      child: SvgPicture.asset(
-                        'assets/mushaf/pages/page_$number.svg',
-                        width: size.width,
-                        height: size.height,
-                        fit: BoxFit.fill,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          SvgPicture.asset(
+                            'assets/mushaf/pages/page_$number.svg',
+                            width: size.width,
+                            height: size.height,
+                            fit: BoxFit.fill,
+                          ),
+                          if (highlightedRegion != null)
+                            CustomPaint(
+                              painter: _AyahHighlightPainter(
+                                path: highlightedRegion.path,
+                                viewBox: data.viewBox,
+                                isDark: widget.isDark,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                   ),
@@ -230,6 +257,48 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
       },
     );
   }
+}
+
+class _AyahHighlightPainter extends CustomPainter {
+  const _AyahHighlightPainter({
+    required this.path,
+    required this.viewBox,
+    required this.isDark,
+  });
+
+  final Path path;
+  final Rect viewBox;
+  final bool isDark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scaleX = size.width / viewBox.width;
+    final scaleY = size.height / viewBox.height;
+    canvas.save();
+    canvas.translate(-viewBox.left * scaleX, -viewBox.top * scaleY);
+    canvas.scale(scaleX, scaleY);
+    final color = isDark ? AppColors.darkGold : AppColors.turquoise;
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withValues(alpha: 0.18)
+        ..style = PaintingStyle.fill,
+    );
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color.withValues(alpha: 0.9)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _AyahHighlightPainter oldDelegate) =>
+      oldDelegate.path != path ||
+      oldDelegate.viewBox != viewBox ||
+      oldDelegate.isDark != isDark;
 }
 
 class _PageData {
