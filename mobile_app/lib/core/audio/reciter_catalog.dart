@@ -200,26 +200,38 @@ class ReciterCatalog {
     final source = data['reciters'] as List<dynamic>? ?? const [];
     final result = <Reciter>[];
     for (final reciterValue in source) {
-      final reciter = reciterValue as Map<String, dynamic>;
-      final name = (reciter['name'] as String?)?.trim() ?? '';
+      if (reciterValue is! Map) continue;
+      final reciter = Map<String, dynamic>.from(reciterValue);
+      final name = reciter['name']?.toString().trim() ?? '';
       final reciterId = reciter['id']?.toString() ?? '';
-      final moshafList = reciter['moshaf'] as List<dynamic>? ?? const [];
+      final moshafList = reciter['moshaf'];
+      if (moshafList is! List) continue;
       for (final moshafValue in moshafList) {
-        final moshaf = moshafValue as Map<String, dynamic>;
-        final base = ((moshaf['server'] ?? moshaf['Server']) as String?)
-                ?.trim() ??
-            '';
+        if (moshafValue is! Map) continue;
+        final moshaf = Map<String, dynamic>.from(moshafValue);
+        final base =
+            (moshaf['server'] ?? moshaf['Server'])?.toString().trim() ?? '';
+        final serverUri = Uri.tryParse(base);
         final surahText =
-            ((moshaf['surah_list'] ?? moshaf['suras']) as String?) ?? '';
+            (moshaf['surah_list'] ?? moshaf['suras'])?.toString() ?? '';
         final surahs = surahText
             .split(',')
             .map((value) => int.tryParse(value.trim()))
             .whereType<int>()
             .where((value) => value >= 1 && value <= 114)
             .toSet();
-        if (name.isEmpty || base.isEmpty || surahs.isEmpty) continue;
+        if (name.isEmpty ||
+            reciterId.isEmpty ||
+            base.isEmpty ||
+            serverUri == null ||
+            serverUri.scheme != 'https' ||
+            serverUri.host.isEmpty ||
+            surahs.isEmpty) {
+          continue;
+        }
         final moshafId = moshaf['id']?.toString() ?? '';
-        final rewayah = (moshaf['name'] as String?)?.trim() ?? '';
+        if (moshafId.isEmpty) continue;
+        final rewayah = moshaf['name']?.toString().trim() ?? '';
         result.add(Reciter(
           id: '$reciterId-$moshafId',
           name: name,
