@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tatlu_quran/core/khatma/khatma_index.dart';
 
@@ -14,7 +15,17 @@ String fixture() {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
   group('KhatmaIndex', () {
+    test('loads the real Quran metadata shipped with the app', () async {
+      final xml = await rootBundle.loadString('assets/quran/quran-data.xml');
+      final index = KhatmaIndex.fromXml(xml);
+      expect(index.pageStarts, hasLength(604));
+      expect(index.quarterStarts, hasLength(240));
+      expect(index.startsFor(KhatmaDivision.halfHizb), hasLength(120));
+      expect(index.startsFor(KhatmaDivision.hizb), hasLength(60));
+    });
     test('loads 604 page starts and 240 quarter starts', () {
       final index = KhatmaIndex.fromXml(fixture());
       expect(index.pageStarts, hasLength(604));
