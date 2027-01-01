@@ -241,6 +241,35 @@ class _AdhkarPageState extends State<AdhkarPage> {
     });
   }
 
+  void _skipCurrent(int index, List<AdhkarItem> items) {
+    if (index >= items.length) return;
+    setState(() {
+      _activeIndex = index + 1;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('تم تخطي هذا الذكر دون احتسابه مكتملًا.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _restartCurrent(int index) async {
+    final section = _section;
+    await AdhkarProgressStore.set(section.name, index, 0);
+    if (!mounted || _section != section) return;
+    setState(() {
+      _progress['${section.name}:$index'] = 0;
+      _activeIndex = index;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('تمت إعادة عداد الذكر الحالي.'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+  }
+
   Future<void> _resetProgress() async {
     final confirmed = await showDialog<bool>(
       context: context,
@@ -440,13 +469,13 @@ class _AdhkarPageState extends State<AdhkarPage> {
               ),
             )
           else
-            _buildItem(activeItem, loaded.quran, _activeIndex),
+            _buildItem(activeItem, loaded.quran, _activeIndex, items),
         ],
       ),
     );
   }
 
-  Widget _buildItem(AdhkarItem item, QuranRepository quran, int index) {
+  Widget _buildItem(AdhkarItem item, QuranRepository quran, int index, List<AdhkarItem> items) {
     final count = item.isOpenCounter
         ? _count(index)
         : _count(index).clamp(0, item.repeatCount).toInt();
@@ -507,20 +536,33 @@ class _AdhkarPageState extends State<AdhkarPage> {
               ),
             ],
             const SizedBox(height: 12),
-            Row(
+            Text(
+              item.isOpenCounter || !item.hasSpecifiedRepeatCount
+                  ? 'المرات المسجلة: $count'
+                  : 'المطلوب: ${item.repeatCount} • أتممت: $count',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
-                Expanded(
-                  child: Text(
-                    item.isOpenCounter || !item.hasSpecifiedRepeatCount
-                        ? 'المرات المسجلة: $count'
-                        : 'المطلوب: ${item.repeatCount} • أتممت: $count',
-                    style: Theme.of(context).textTheme.bodyMedium,
-                  ),
-                ),
                 FilledButton.icon(
                   onPressed: done ? null : () => _increment(index, item),
                   icon: Icon(done ? Icons.check : Icons.add),
                   label: Text(done ? 'اكتمل' : item.isOpenCounter ? 'سبّح +1' : 'سجّل مرة'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: count == 0 ? null : () => _restartCurrent(index),
+                  icon: const Icon(Icons.restart_alt),
+                  label: const Text('إعادة العداد'),
+                ),
+                TextButton.icon(
+                  onPressed: () => _skipCurrent(index, items),
+                  icon: const Icon(Icons.skip_next),
+                  label: const Text('تخطي'),
                 ),
               ],
             ),
