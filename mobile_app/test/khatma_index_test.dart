@@ -23,6 +23,17 @@ void main() {
       expect(index.startsFor(KhatmaDivision.hizb), hasLength(60));
     });
 
+    test('page-based daily ranges end before the next page starts', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      final range = index.rangeForDay(
+        division: KhatmaDivision.page,
+        dayIndex: 0,
+        unitsPerDay: 20,
+      );
+      expect(range.startPage, 1);
+      expect(range.endPage, 20);
+    });
+
     test('keeps exact Quran positions for daily quarter ranges', () {
       final index = KhatmaIndex.fromXml(fixture());
       final range = index.rangeForDay(
