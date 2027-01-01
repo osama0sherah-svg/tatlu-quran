@@ -16,14 +16,27 @@ class _KhatmaPageState extends State<KhatmaPage> {
   static const _daysKey = 'khatma_target_days_v1';
   static const _startKey = 'khatma_start_date_v1';
   static const _pendingKey = 'khatma_pending_wird_v2';
+  static const _pendingUnitsKey = 'khatma_pending_units_per_day_v2';
   late KhatmaDivision _division;
   late int _days;
   late DateTime _startDate;
   late int _completed;
+  late int _dailyUnits;
   late bool _pending;
+  int? _pendingUnitsPerDay;
   late Future<KhatmaIndex> _indexFuture;
 
   String get _progressKey => 'khatma_completed_units_v2_${_division.name}';
+  String _dailyUnitsKey(KhatmaDivision division) =>
+      'khatma_daily_units_v2_${division.name}';
+
+  int _totalUnitsFor(KhatmaDivision division) => switch (division) {
+        KhatmaDivision.page => 604,
+        KhatmaDivision.quarterHizb => 240,
+        KhatmaDivision.halfHizb => 120,
+        KhatmaDivision.hizb => 60,
+        KhatmaDivision.juz => 30,
+      };
 
   @override
   void initState() {
@@ -37,7 +50,11 @@ class _KhatmaPageState extends State<KhatmaPage> {
     _startDate = DateTime.tryParse(LocalStore.getString(_startKey) ?? '') ??
         DateTime.now();
     _completed = _readProgress(_division);
+    _dailyUnits = LocalStore.getInt(_dailyUnitsKey(_division)) ??
+        (_totalUnitsFor(_division) / _days).ceil();
+    _dailyUnits = _dailyUnits.clamp(1, _totalUnitsFor(_division)).toInt();
     _pending = LocalStore.getInt(_pendingKey) == 1;
+    _pendingUnitsPerDay = LocalStore.getInt(_pendingUnitsKey);
     _indexFuture = _loadIndex();
   }
 
@@ -58,6 +75,12 @@ class _KhatmaPageState extends State<KhatmaPage> {
   Future<void> _save() async {
     await LocalStore.setInt(_progressKey, _completed);
     await LocalStore.setInt(_pendingKey, _pending ? 1 : 0);
+    if (_pending && _pendingUnitsPerDay != null) {
+      await LocalStore.setInt(_pendingUnitsKey, _pendingUnitsPerDay!);
+    } else {
+      await LocalStore.remove(_pendingUnitsKey);
+    }
+    await LocalStore.setInt(_dailyUnitsKey(_division), _dailyUnits);
     await LocalStore.setString(_divisionKey, _division.name);
     await LocalStore.setInt(_daysKey, _days);
     await LocalStore.setString(_startKey, _startDate.toIso8601String());
@@ -70,11 +93,13 @@ class _KhatmaPageState extends State<KhatmaPage> {
     );
   }
 
-  int _perDay(int total) => (total / _days).ceil();
+  int _perDay(int total) => _dailyUnits.clamp(1, total).toInt();
 
   Future<void> _openWird(KhatmaIndex index) async {
     final starts = index.startsFor(_division);
-    final perDay = _perDay(starts.length);
+    final perDay = _pending && _pendingUnitsPerDay != null
+        ? _pendingUnitsPerDay!
+        : _perDay(starts.length);
     if (_completed >= starts.length) return;
     final range = index.rangeForDay(
       division: _division,
@@ -84,7 +109,10 @@ class _KhatmaPageState extends State<KhatmaPage> {
     // نحفظ حالة الورد قبل فتح المصحف؛ وإذا عاد المستخدم لاحقًا
     // أو أُغلق التطبيق، يستطيع استكمال الورد نفسه دون فقد التقدم.
     if (!_pending) {
-      setState(() => _pending = true);
+      setState(() {
+        _pending = true;
+        _pendingUnitsPerDay = perDay;
+      });
       await _save();
     }
     if (!mounted) return;
@@ -104,7 +132,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
   Future<void> _completeWird(KhatmaIndex index) async {
     if (!_pending) return;
     final starts = index.startsFor(_division);
-    final perDay = _perDay(starts.length);
+    final perDay = _pendingUnitsPerDay ?? _perDay(starts.length);
     final range = index.rangeForDay(
       division: _division,
       dayIndex: _completed ~/ perDay,
@@ -113,24 +141,36 @@ class _KhatmaPageState extends State<KhatmaPage> {
     setState(() {
       _completed = range.endUnit;
       _pending = false;
+      _pendingUnitsPerDay = null;
     });
     await _save();
   }
 
   Future<void> _changeDivision(KhatmaDivision value) async {
-    if (value == _division) return;
+    if (value == _division || _pending) return;
+    final savedUnits = LocalStore.getInt(_dailyUnitsKey(value));
+    final total = _totalUnitsFor(value);
     setState(() {
       _division = value;
       _completed = _readProgress(value);
-      _pending = false;
+      _dailyUnits = (savedUnits ?? (total / _days).ceil())
+          .clamp(1, total).toInt();
     });
     await _save();
   }
 
-  Future<void> _changeDays(int value) async {
+  Future<void> _changeDays(int value, int total) async {
     setState(() {
       _days = value;
-      _pending = false;
+      _dailyUnits = (total / value).ceil().clamp(1, total).toInt();
+    });
+    await _save();
+  }
+
+  Future<void> _changeDailyUnits(int value, int total) async {
+    setState(() {
+      _dailyUnits = value.clamp(1, total).toInt();
+      _days = (total / _dailyUnits).ceil();
     });
     await _save();
   }
@@ -157,6 +197,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
     setState(() {
       _completed = 0;
       _pending = false;
+      _pendingUnitsPerDay = null;
       _startDate = DateTime.now();
     });
     await _save();
@@ -167,6 +208,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
         KhatmaDivision.quarterHizb => 'أرباع الأحزاب',
         KhatmaDivision.halfHizb => 'أنصاف الأحزاب',
         KhatmaDivision.hizb => 'الأحزاب',
+        KhatmaDivision.juz => 'الأجزاء',
       };
 
   @override
@@ -206,6 +248,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
     final total = index.startsFor(_division).length;
     final done = _completed.clamp(0, total).toInt();
     final perDay = _perDay(total);
+    final estimatedDays = (total / perDay).ceil();
     final finished = done >= total;
     final range = finished
         ? null
@@ -255,22 +298,57 @@ class _KhatmaPageState extends State<KhatmaPage> {
                   children: KhatmaDivision.values.map((value) => ChoiceChip(
                     label: Text(_label(value)),
                     selected: _division == value,
-                    onSelected: (_) => _changeDivision(value),
+                    onSelected: _pending ? null : (_) => _changeDivision(value),
                   )).toList(),
                 ),
                 const SizedBox(height: 14),
-                Text('مدة الختمة', style: theme.textTheme.titleMedium),
+                Text('مقدار الورد اليومي', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
+                Row(
+                  children: [
+                    IconButton.filledTonal(
+                      tooltip: 'تقليل مقدار الورد',
+                      onPressed: perDay > 1
+                          ? () => _changeDailyUnits(perDay - 1, total)
+                          : null,
+                      icon: const Icon(Icons.remove),
+                    ),
+                    Expanded(
+                      child: Text(
+                        '$perDay ${_label(_division)} يوميًا',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ),
+                    IconButton.filledTonal(
+                      tooltip: 'زيادة مقدار الورد',
+                      onPressed: perDay < total
+                          ? () => _changeDailyUnits(perDay + 1, total)
+                          : null,
+                      icon: const Icon(Icons.add),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text('مدة الختمة المتوقعة: $estimatedDays يومًا'),
+                const SizedBox(height: 10),
+                Text('اختيار مدة جاهزة', style: theme.textTheme.bodyMedium),
+                const SizedBox(height: 6),
                 Wrap(
                   spacing: 8,
                   children: _durations.map((value) => ChoiceChip(
                     label: Text('$value يوم'),
-                    selected: _days == value,
-                    onSelected: (_) => _changeDays(value),
+                    selected: perDay == (total / value).ceil(),
+                    onSelected: (_) => _changeDays(value, total),
                   )).toList(),
                 ),
-                const SizedBox(height: 10),
-                Text('وردك اليومي: $perDay ${_label(_division)}'),
+                if (_pending) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    'يمكنك تعديل مقدار الأوراد التالية، وسيبقى الورد المفتوح محفوظًا كما هو. لا يمكن تغيير نوع التقسيم حتى إتمام هذا الورد.',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
               ],
             ),
           ),
@@ -326,7 +404,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
               children: [
                 Text('متابعة الإنجاز', style: theme.textTheme.titleMedium),
                 const SizedBox(height: 8),
-                Text('المتوقع حتى اليوم: $expected من $total'),
+                Text('المتوقع حتى اليوم: $expected من $total ${_label(_division)}'),
                 Text(
                   finished
                       ? 'اكتملت الختمة'
