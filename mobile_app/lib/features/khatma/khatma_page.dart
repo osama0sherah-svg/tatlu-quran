@@ -155,6 +155,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
       _completed = _readProgress(value);
       _dailyUnits = (savedUnits ?? (total / _days).ceil())
           .clamp(1, total).toInt();
+      _days = (total / _dailyUnits).ceil();
     });
     await _save();
   }
@@ -340,7 +341,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
                   spacing: 8,
                   children: _durations.map((value) => ChoiceChip(
                     label: Text('$value يوم'),
-                    selected: perDay == (total / value).ceil(),
+                    selected: _days == value,
                     onSelected: (_) => _changeDays(value, total),
                   )).toList(),
                 ),
