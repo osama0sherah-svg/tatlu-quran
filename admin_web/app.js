@@ -265,6 +265,7 @@ async function loadAudit() {
 
 $("refreshUsers").addEventListener("click", loadUsers);
 $("refreshReciters").addEventListener("click", loadReciters);
+$("refreshAudit").addEventListener("click", loadAudit);
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
