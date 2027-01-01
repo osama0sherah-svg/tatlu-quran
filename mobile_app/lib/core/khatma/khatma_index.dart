@@ -38,6 +38,7 @@ class KhatmaRange {
 enum KhatmaDivision {
   page,
   quarterHizb,
+  juz,
   halfHizb,
   hizb,
 }
@@ -48,17 +49,19 @@ class KhatmaIndex {
   KhatmaIndex._({
     required this.pageStarts,
     required this.quarterStarts,
+    required this.juzStarts,
   });
 
   static final RegExp _surahPattern = RegExp(
     r'<sura\s+index="(\d+)"\s+ayas="(\d+)"',
   );
   static final RegExp _markerPattern = RegExp(
-    r'<(page|quarter)\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"\s*/>',
+    r'<(page|quarter|juz)\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"\s*/>',
   );
 
   final List<KhatmaPosition> pageStarts;
   final List<KhatmaPosition> quarterStarts;
+  final List<KhatmaPosition> juzStarts;
 
   factory KhatmaIndex.fromXml(String xml) {
     final surahCounts = <int, int>{
@@ -70,6 +73,7 @@ class KhatmaIndex {
     }
     final rawPages = <({int index, int surah, int ayah})>[];
     final rawQuarters = <({int index, int surah, int ayah})>[];
+    final rawJuz = <({int index, int surah, int ayah})>[];
 
     for (final match in _markerPattern.allMatches(xml)) {
       final marker = (
@@ -79,14 +83,17 @@ class KhatmaIndex {
       );
       if (match.group(1) == 'page') {
         rawPages.add(marker);
-      } else {
+      } else if (match.group(1) == 'quarter') {
         rawQuarters.add(marker);
+      } else {
+        rawJuz.add(marker);
       }
     }
 
     _validateMarkers(rawPages, expectedCount: 604, name: 'page');
     _validateMarkers(rawQuarters, expectedCount: 240, name: 'quarter');
-    for (final marker in [...rawPages, ...rawQuarters]) {
+    _validateMarkers(rawJuz, expectedCount: 30, name: 'juz');
+    for (final marker in [...rawPages, ...rawQuarters, ...rawJuz]) {
       final ayahCount = surahCounts[marker.surah];
       if (ayahCount == null || marker.ayah > ayahCount) {
         throw FormatException(
@@ -102,6 +109,7 @@ class KhatmaIndex {
     )).toList(growable: false);
 
     final quarters = <KhatmaPosition>[];
+    final juz = <KhatmaPosition>[];
     var pageIndex = 0;
     for (final marker in rawQuarters) {
       while (pageIndex + 1 < pages.length &&
@@ -115,16 +123,37 @@ class KhatmaIndex {
       ));
     }
 
+    var juzPageIndex = 0;
+    for (final marker in rawJuz) {
+      while (juzPageIndex + 1 < pages.length &&
+          _comparePosition(
+                pages[juzPageIndex + 1],
+                marker.surah,
+                marker.ayah,
+              ) <=
+              0) {
+        juzPageIndex++;
+      }
+      juz.add(KhatmaPosition(
+        surah: marker.surah,
+        ayah: marker.ayah,
+        page: pages[juzPageIndex].page,
+      ));
+    }
+
     if (pages.first.surah != 1 ||
         pages.first.ayah != 1 ||
         quarters.first.surah != 1 ||
-        quarters.first.ayah != 1) {
+        quarters.first.ayah != 1 ||
+        juz.first.surah != 1 ||
+        juz.first.ayah != 1) {
       throw const FormatException('يجب أن يبدأ فهرس المصحف من الفاتحة 1:1');
     }
 
     return KhatmaIndex._(
       pageStarts: List.unmodifiable(pages),
       quarterStarts: List.unmodifiable(quarters),
+      juzStarts: List.unmodifiable(juz),
     );
   }
 
@@ -132,6 +161,7 @@ class KhatmaIndex {
     return switch (division) {
       KhatmaDivision.page => pageStarts,
       KhatmaDivision.quarterHizb => quarterStarts,
+      KhatmaDivision.juz => juzStarts,
       KhatmaDivision.halfHizb => List.unmodifiable([
           for (var i = 0; i < quarterStarts.length; i += 2)
             quarterStarts[i],
