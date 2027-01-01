@@ -239,6 +239,29 @@ class AboutPage extends StatelessWidget {
             ],
           ),
           _InfoCard(
+            title: 'تراخيص مكتبات التطبيق',
+            children: [
+              const Text(
+                'يعرض Flutter إشعارات التراخيص التي تسجلها الحزم البرمجية '
+                'المستخدمة في هذا البناء، بما فيها الحزم غير المباشرة.',
+              ),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                icon: const Icon(Icons.article_outlined),
+                label: const Text('عرض جميع تراخيص المكتبات'),
+                onPressed: () {
+                  showLicensePage(
+                    context: context,
+                    applicationName: 'تَتْلُو',
+                    applicationVersion: '0.3.0',
+                    applicationLegalese: 'تطبيق تَتْلُو — جميع الحقوق محفوظة '
+                        'لأصحاب المشروع، مع مراعاة تراخيص المكونات الخارجية.',
+                  );
+                },
+              ),
+            ],
+          ),
+          _InfoCard(
             title: 'مراجعة الحقوق قبل النشر',
             children: const [
               Text(
