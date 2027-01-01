@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/saved/saved_store.dart';
 import '../notes/notes_page.dart';
+import '../quran/quran_reading_page.dart';
 
 class SavedTabPage extends StatefulWidget {
   const SavedTabPage({super.key});
@@ -115,6 +116,7 @@ class _SavedTabPageState extends State<SavedTabPage> {
                       overflow: TextOverflow.ellipsis,
                       textDirection: TextDirection.rtl,
                     ),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QuranReadingPage(initialPage: a.page))),
                     trailing: IconButton(
                       tooltip: 'حذف من المفضلة',
                       icon: const Icon(Icons.delete_outline),
@@ -156,6 +158,7 @@ class _SavedTabPageState extends State<SavedTabPage> {
                   child: ListTile(
                     leading: const Icon(Icons.bookmark_rounded),
                     title: Text('صفحة $page'),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => QuranReadingPage(initialPage: page))),
                     trailing: IconButton(
                       tooltip: 'حذف العلامة',
                       icon: const Icon(Icons.delete_outline),
