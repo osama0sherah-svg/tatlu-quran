@@ -33,7 +33,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   );
 
   final AudioPlayer _player = AudioPlayer();
-  StreamSubscription<PlayerException>? _playerErrorSubscription;
+  StreamSubscription<dynamic>? _playerErrorSubscription;
   Reciter? _reciter;
   late int _surah;
   late String _surahName;
@@ -46,10 +46,13 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     super.initState();
     _surah = widget.surah;
     _surahName = widget.surahName;
-    _playerErrorSubscription = _player.errorStream.listen((error) {
-      if (!mounted) return;
-      setState(() => _error = audioPlaybackErrorMessage(error));
-    });
+    _playerErrorSubscription = _player.playbackEventStream.listen(
+      (_) {},
+      onError: (Object error, StackTrace stackTrace) {
+        if (!mounted) return;
+        setState(() => _error = audioPlaybackErrorMessage(error));
+      },
+    );
     _initialize();
   }
 
