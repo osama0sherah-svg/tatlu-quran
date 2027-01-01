@@ -13,11 +13,13 @@ import 'mushaf_svg_page.dart';
 import '../search/search_page.dart';
 
 class MushafPage extends StatefulWidget {
-  const MushafPage({super.key, this.initialPage, this.minPage = 1, this.maxPage = totalPages});
+  const MushafPage({super.key, this.initialPage, this.minPage = 1, this.maxPage = totalPages, this.highlightSurah, this.highlightAyah});
 
   final int? initialPage;
   final int minPage;
   final int maxPage;
+  final int? highlightSurah;
+  final int? highlightAyah;
   static const int totalPages = 604;
   @override
   State<MushafPage> createState() => _MushafPageState();
@@ -260,6 +262,8 @@ class _MushafPageState extends State<MushafPage> {
       fallback: fallback,
       isDark: isDark,
       zoom: (_fontSize / 21).clamp(0.8, 1.6).toDouble(),
+      highlightSurah: pageNumber == widget.initialPage ? widget.highlightSurah : null,
+      highlightAyah: pageNumber == widget.initialPage ? widget.highlightAyah : null,
       onAyahTap: (surah, number) {
         final ayah = _repository.ayahByReference(surah, number);
         if (ayah != null && mounted) {
