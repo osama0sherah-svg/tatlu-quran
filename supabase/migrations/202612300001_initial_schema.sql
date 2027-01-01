@@ -8,7 +8,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $$
+as $$$
   select coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin', false);
 $$;
 
@@ -240,7 +240,7 @@ begin
 
   return new;
 end;
-$;
+$$;
 
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created
