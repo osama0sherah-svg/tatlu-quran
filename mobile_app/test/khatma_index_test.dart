@@ -5,7 +5,7 @@ import 'package:tatlu_quran/core/khatma/khatma_index.dart';
 String fixture() {
   final suras = List<String>.generate(
     114,
-    (i) => '<sura index="${i + 1}" ayas="604" />',
+    (i) => '<sura index="${i + 1}" ayas="10000" />',
   ).join('\\n');
   final pages = List<String>.generate(
     604,
