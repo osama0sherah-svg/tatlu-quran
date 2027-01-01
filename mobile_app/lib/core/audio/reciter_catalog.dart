@@ -26,18 +26,26 @@ class Reciter {
   final Set<int> surahList;
   final String rewayah;
 
-  bool hasSurah(int surah) => surahList.isEmpty || surahList.contains(surah);
+  bool hasSurah(int surah) => surahList.contains(surah);
 
-  /// عدد السور المتاحة لهذا التسجيل؛ القائمة الفارغة تعني توفر جميع السور.
-  int get availableSurahCount => surahList.isEmpty ? 114 : surahList.length;
+  /// عدد السور المصرّح بتوفرها لهذا التسجيل.
+  int get availableSurahCount => surahList.length;
 
   String surahUrl(int surah) {
     if (surah < 1 || surah > 114 || !hasSurah(surah)) {
       throw ArgumentError.value(surah, 'surah', 'السورة غير متاحة لهذه التلاوة');
     }
-    return pattern
+    if (!surahList.contains(surah)) {
+      throw ArgumentError.value(surah, 'surah', 'السورة غير متاحة لهذه التلاوة');
+    }
+    final value = pattern
         .replaceAll('{base}', base)
         .replaceAll('{surah}', surah.toString().padLeft(3, '0'));
+    final uri = Uri.tryParse(value);
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      throw const FormatException('رابط التلاوة يجب أن يكون HTTPS صالحًا.');
+    }
+    return uri.toString();
   }
 
   factory Reciter.fromJson(Map<String, dynamic> json) {
@@ -176,21 +184,40 @@ class ReciterCatalog {
     for (final row in rows) {
       final name = row['name']?.toString().trim() ?? '';
       final server = row['server_url']?.toString().trim() ?? '';
-      if (name.isEmpty || server.isEmpty) continue;
+      final serverUri = Uri.tryParse(server);
+      if (name.isEmpty ||
+          serverUri == null ||
+          serverUri.scheme != 'https' ||
+          serverUri.host.isEmpty) {
+        continue;
+      }
       final rawSurahs = row['surah_list'] as List<dynamic>? ?? const [];
       final surahs = rawSurahs
           .map((value) => int.tryParse(value.toString()))
           .whereType<int>()
           .where((value) => value >= 1 && value <= 114)
           .toSet();
-      result.add(Reciter(
+      // القائمة الفارغة لا تعني أن جميع السور متاحة؛ نتجنب إظهار تسجيل غير محدد.
+      if (surahs.isEmpty) continue;
+      final pattern =
+          row['file_pattern']?.toString().trim() ?? '{base}{surah}.mp3';
+      final reciter = Reciter(
         id: row['id'].toString(),
         name: name,
         base: server.endsWith('/') ? server : '$server/',
-        pattern: row['file_pattern']?.toString() ?? '{base}{surah}.mp3',
+        pattern: pattern.isEmpty ? '{base}{surah}.mp3' : pattern,
         surahList: surahs,
         rewayah: row['rewayah']?.toString() ?? '',
-      ));
+      );
+      try {
+        // نتحقق من أن نمط الرابط النهائي لا يحوّل الطلب إلى خادم غير HTTPS.
+        reciter.surahUrl(surahs.first);
+        result.add(reciter);
+      } on FormatException {
+        continue;
+      } on ArgumentError {
+        continue;
+      }
     }
     return result;
   }
