@@ -34,19 +34,25 @@ class _AudioDownloadsPageState extends State<AudioDownloadsPage> {
         break;
       }
     }
-    if (reciter == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('تعذر العثور على بيانات هذا القارئ.')),
-      );
-      return;
+    // قد لا يعود القارئ موجودًا في الدليل بعد تحديثه أو عند انقطاع الإنترنت.
+    // الملف المحلي يحمل بيانات كافية لفتح مشغل مستقل لهذه السورة.
+    final localReciter = reciter ??
+        Reciter(
+          id: item.reciterId,
+          name: item.reciterName,
+          base: '',
+          pattern: '',
+          surahList: {item.surah},
+        );
+    if (reciter != null) {
+      await ReciterCatalog.setSelected(reciter);
     }
-    await ReciterCatalog.setSelected(reciter);
     if (!mounted) return;
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => SurahPlayerPage(
         surah: item.surah,
         surahName: item.surahName,
+        initialReciter: localReciter,
       ),
     ));
   }
