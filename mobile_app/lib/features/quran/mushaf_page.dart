@@ -92,7 +92,7 @@ class _MushafPageState extends State<MushafPage> {
 
   void _goToPage(int page) {
     final safePage = page.clamp(_minPage, _maxPage).toInt();
-    _controller.jumpToPage(safePage - 1);
+    _controller.jumpToPage(safePage - _minPage);
     setState(() => _currentPage = safePage);
     unawaited(LastReadingStore.savePage(safePage));
   }
@@ -292,12 +292,12 @@ class _MushafPageState extends State<MushafPage> {
               Expanded(
                 child: TextButton(
                   onPressed: _showJumpDialog,
-                  child: Text('صفحة $_currentPage من ${widget.maxPage.clamp(1, MushafPage.totalPages)}'),
+                  child: Text('صفحة $_currentPage من $_maxPage'),
                 ),
               ),
               IconButton(
                 tooltip: 'الصفحة التالية',
-                onPressed: _currentPage < widget.maxPage ? () => _goToPage(_currentPage + 1) : null,
+                onPressed: _currentPage < _maxPage ? () => _goToPage(_currentPage + 1) : null,
                 icon: const Icon(Icons.chevron_left),
               ),
             ]),
