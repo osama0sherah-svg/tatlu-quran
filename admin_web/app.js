@@ -111,21 +111,93 @@ async function loadStats() {
   }
 }
 
+const roleLabels = {
+  user: "مستخدم",
+  owner: "مالك النظام",
+  admin: "مدير",
+  app_manager: "مدير التطبيق",
+  content_manager: "مدير المحتوى",
+  support: "الدعم",
+  auditor: "مراقب",
+};
+
 async function loadUsers() {
   const body = $("usersTable");
-  body.innerHTML = "<tr><td colspan='3'>جارٍ التحميل...</td></tr>";
-  const result = await supabase.from("profiles")
-    .select("id,display_name,created_at")
-    .order("created_at", { ascending: false }).limit(200);
-  if (result.error) {
+  body.innerHTML = "<tr><td colspan='6'>جارٍ تحميل الحسابات...</td></tr>";
+  const { data, error } = await supabase.functions.invoke("admin-users", {
+    body: { action: "list", page: 1 },
+  });
+  if (error || data?.error) {
     body.innerHTML = "";
-    return message("تعذر تحميل المستخدمين: " + result.error.message, true);
+    return message("تعذر تحميل الحسابات. تأكد من نشر وظيفة admin-users وتطبيق إعداداتها: " +
+      (data?.error || error?.message || "خطأ غير معروف"), true);
   }
-  body.innerHTML = result.data.length ? result.data.map((user) =>
-    "<tr><td>" + escapeHtml(user.display_name || "بدون اسم") +
-    "</td><td dir='ltr'>" + escapeHtml(user.id) +
-    "</td><td>" + formatDate(user.created_at) + "</td></tr>"
-  ).join("") : "<tr><td colspan='3'>لا يوجد مستخدمون بعد.</td></tr>";
+  const users = data?.users || [];
+  body.innerHTML = users.length ? users.map((user) => {
+    const suspended = user.banned_until && new Date(user.banned_until) > new Date();
+    const statusLabel = suspended ? "موقوف" : "نشط";
+    const statusClass = suspended ? "off" : "";
+    const statusButton = "<button class='secondary-button' data-user-status='" +
+      escapeHtml(user.id) + "' data-next-status='" + (suspended ? "active" : "suspended") +
+      "'>" + (suspended ? "إعادة التفعيل" : "إيقاف الحساب") + "</button>";
+    const roleControl = activeRole === "owner" && user.role !== "owner"
+      ? "<select data-user-role='" + escapeHtml(user.id) + "' aria-label='صلاحية الحساب'>" +
+        ["user","admin","app_manager","content_manager","support","auditor"].map((role) =>
+          "<option value='" + role + "'" + (user.role === role ? " selected" : "") + ">" +
+          roleLabels[role] + "</option>").join("") + "</select>"
+      : escapeHtml(roleLabels[user.role] || "مستخدم");
+    return "<tr><td>" + escapeHtml(user.display_name || "بدون اسم") +
+      "<br><small dir='ltr'>" + escapeHtml(user.email || "—") + "</small></td>" +
+      "<td dir='ltr'>" + escapeHtml(user.id) + "</td><td>" +
+      escapeHtml(roleLabels[user.role] || "مستخدم") + "</td><td><span class='status " +
+      statusClass + "'>" + statusLabel + "</span></td><td>" +
+      formatDate(user.created_at) + "</td><td>" + statusButton +
+      (activeRole === "owner" && user.role !== "owner" ? "<div class='role-editor'>" + roleControl + "</div>" : "") +
+      "</td></tr>";
+  }).join("") : "<tr><td colspan='6'>لا توجد حسابات مسجلة.</td></tr>";
+
+  body.querySelectorAll("[data-user-status]").forEach((button) => {
+    button.addEventListener("click", async () => {
+      const nextStatus = button.dataset.nextStatus;
+      const promptText = nextStatus === "suspended"
+        ? "هل تريد إيقاف هذا الحساب ومنعه من تسجيل الدخول؟"
+        : "هل تريد إعادة تفعيل هذا الحساب؟";
+      if (!confirm(promptText)) return;
+      button.disabled = true;
+      const result = await supabase.functions.invoke("admin-users", {
+        body: { action: "set_status", user_id: button.dataset.userStatus, status: nextStatus },
+      });
+      if (result.error || result.data?.error) {
+        button.disabled = false;
+        return message("تعذر تحديث حالة الحساب: " +
+          (result.data?.error || result.error?.message || "خطأ غير معروف"), true);
+      }
+      message(nextStatus === "suspended" ? "تم إيقاف الحساب." : "تمت إعادة تفعيل الحساب.");
+      await loadUsers();
+    });
+  });
+
+  body.querySelectorAll("[data-user-role]").forEach((select) => {
+    select.addEventListener("change", async () => {
+      const nextRole = select.value;
+      if (!confirm("تأكيد تغيير صلاحية هذا الحساب إلى: " + (roleLabels[nextRole] || nextRole) + "؟")) {
+        await loadUsers();
+        return;
+      }
+      select.disabled = true;
+      const result = await supabase.functions.invoke("admin-users", {
+        body: { action: "set_role", user_id: select.dataset.userRole, role: nextRole },
+      });
+      if (result.error || result.data?.error) {
+        message("تعذر تغيير الصلاحية: " +
+          (result.data?.error || result.error?.message || "خطأ غير معروف"), true);
+        await loadUsers();
+        return;
+      }
+      message("تم تحديث صلاحية الحساب.");
+      await loadUsers();
+    });
+  });
 }
 
 async function loadReciters() {
