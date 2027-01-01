@@ -6,6 +6,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 
 import '../../core/audio/audio_download_store.dart';
+import '../../core/audio/audio_error_message.dart';
 import '../../core/audio/reciter_catalog.dart';
 import '../../core/quran/quran_repository.dart';
 import '../reciters/reciters_page.dart';
@@ -32,6 +33,7 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   );
 
   final AudioPlayer _player = AudioPlayer();
+  StreamSubscription<PlayerException>? _playerErrorSubscription;
   Reciter? _reciter;
   late int _surah;
   late String _surahName;
@@ -44,11 +46,16 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
     super.initState();
     _surah = widget.surah;
     _surahName = widget.surahName;
+    _playerErrorSubscription = _player.errorStream.listen((error) {
+      if (!mounted) return;
+      setState(() => _error = audioPlaybackErrorMessage(error));
+    });
     _initialize();
   }
 
   @override
   void dispose() {
+    _playerErrorSubscription?.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -98,15 +105,11 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
       if (!mounted) return;
       unawaited(_player.play().catchError((Object error) {
         if (!mounted) return;
-        setState(() {
-          _error = 'تعذّر تشغيل التلاوة. تحقق من اتصال الإنترنت وحاول مجددًا.';
-        });
+        setState(() => _error = audioPlaybackErrorMessage(error));
       }));
-    } catch (_) {
+    } catch (error) {
       if (!mounted) return;
-      setState(() {
-        _error = 'تعذّر تحميل التلاوة. تحقق من اتصال الإنترنت وحاول مجددًا.';
-      });
+      setState(() => _error = audioPlaybackErrorMessage(error));
     }
   }
 
@@ -157,14 +160,22 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
   }
 
   Future<void> _togglePlay(PlayerState state) async {
-    if (state.playing) {
-      await _player.pause();
-      return;
+    try {
+      if (state.playing) {
+        await _player.pause();
+        return;
+      }
+      if (state.processingState == ProcessingState.completed) {
+        await _player.seek(Duration.zero);
+      }
+      unawaited(_player.play().catchError((Object error) {
+        if (!mounted) return;
+        setState(() => _error = audioPlaybackErrorMessage(error));
+      }));
+    } catch (error) {
+      if (!mounted) return;
+      setState(() => _error = audioPlaybackErrorMessage(error));
     }
-    if (state.processingState == ProcessingState.completed) {
-      await _player.seek(Duration.zero);
-    }
-    unawaited(_player.play());
   }
 
   Future<void> _changeSurah(int delta) async {
