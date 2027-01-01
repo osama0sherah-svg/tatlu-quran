@@ -22,4 +22,76 @@ void main() {
       );
     });
   });
+
+  group('AppUpdateService.parsePolicy', () {
+    Map<String, dynamic> policy({
+      String latest = '0.4.0+3',
+      String minimum = '0.3.0+1',
+      String url = 'https://example.com/tatlu',
+      bool force = false,
+    }) => {
+      'latest_version': latest,
+      'minimum_supported_version': minimum,
+      'download_url': url,
+      'release_notes': 'تحسينات وإصلاحات.',
+      'force_update': force,
+    };
+
+    test('returns an optional update when installed version is supported', () {
+      final result = AppUpdateService.parsePolicy(policy(), '0.3.0+1');
+      expect(result, isNotNull);
+      expect(result!.isMandatory, isFalse);
+      expect(result.latestVersion, '0.4.0+3');
+      expect(result.releaseNotes, 'تحسينات وإصلاحات.');
+    });
+
+    test('requires update when installed version is below minimum', () {
+      final result = AppUpdateService.parsePolicy(
+        policy(minimum: '0.3.5+1'),
+        '0.3.0+1',
+      );
+      expect(result, isNotNull);
+      expect(result!.isMandatory, isTrue);
+    });
+
+    test('honors force_update when a newer release exists', () {
+      final result = AppUpdateService.parsePolicy(
+        policy(force: true),
+        '0.3.0+1',
+      );
+      expect(result, isNotNull);
+      expect(result!.isMandatory, isTrue);
+    });
+
+    test('does not prompt when already on latest release', () {
+      expect(
+        AppUpdateService.parsePolicy(policy(), '0.4.0+3'),
+        isNull,
+      );
+    });
+
+    test('rejects non-HTTPS and malformed policies', () {
+      expect(
+        AppUpdateService.parsePolicy(
+          policy(url: 'http://example.com/tatlu'),
+          '0.3.0+1',
+        ),
+        isNull,
+      );
+      expect(
+        AppUpdateService.parsePolicy(
+          policy(minimum: '0.5.0+1'),
+          '0.3.0+1',
+        ),
+        isNull,
+      );
+      expect(
+        AppUpdateService.parsePolicy(
+          policy(latest: '0.4', minimum: '0.3.0+1'),
+          '0.3.0+1',
+        ),
+        isNull,
+      );
+    });
+  });
 }
