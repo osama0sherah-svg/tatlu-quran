@@ -241,10 +241,22 @@ class _AdhkarPageState extends State<AdhkarPage> {
     });
   }
 
-  void _skipCurrent(int index, List<AdhkarItem> items) {
+  Future<void> _skipCurrent(int index, List<AdhkarItem> items) async {
     if (index >= items.length) return;
+    final section = _section;
+    var nextIndex = index + 1;
+    while (nextIndex < items.length) {
+      final candidate = items[nextIndex];
+      if (candidate.isOpenCounter ||
+          AdhkarProgressStore.get(section.name, nextIndex) <
+              candidate.repeatCount) {
+        break;
+      }
+      nextIndex++;
+    }
+    if (!mounted || _section != section) return;
     setState(() {
-      _activeIndex = index + 1;
+      _activeIndex = nextIndex;
     });
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
