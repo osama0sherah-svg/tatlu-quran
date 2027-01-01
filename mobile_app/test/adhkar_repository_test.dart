@@ -42,6 +42,14 @@ void main() {
     expect(collection.quranDuas.first.quranRef, '2:201');
     expect(collection.mosqueEntry.single.source, contains('713'));
     expect(collection.afterPrayer[2].repeatCount, 33);
+    expect(collection.morning.take(3).every((item) => item.repeatCount == 3), isTrue);
+    expect(collection.morning[6].repeatCount, 3);
+    expect(collection.morning[9].repeatCount, 3);
+    expect(collection.morning[10].repeatCount, 3);
+    expect(collection.evening.take(3).every((item) => item.repeatCount == 3), isTrue);
+    expect(collection.evening[6].repeatCount, 3);
+    expect(collection.evening[9].repeatCount, 3);
+    expect(collection.evening[10].repeatCount, 3);
     expect(collection.morning.first.isQuran, isTrue);
     expect(collection.morning.first.quranRef, '112:1-4');
     expect(collection.allItems, isNotEmpty);
