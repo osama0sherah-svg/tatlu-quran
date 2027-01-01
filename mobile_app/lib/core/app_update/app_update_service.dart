@@ -25,7 +25,7 @@ class AppUpdateService {
 
   static const String settingKey = 'tatlu_update_policy';
   static final RegExp _versionPattern =
-      RegExp(r'^\d+\.\d+\.\d+(?:\+\d+)?;
+      RegExp(r'^\d+\.\d+\.\d+(?:\+\d+)?$');
 
   /// Returns null when cloud settings are unavailable, unpublished, invalid,
   /// or when the installed app is already current. Network errors are ignored.
