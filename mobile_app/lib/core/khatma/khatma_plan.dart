@@ -2,6 +2,7 @@
 enum KhatmaDivision {
   page,
   quarterHizb,
+  juz,
   halfHizb,
   hizb,
 }
@@ -33,6 +34,7 @@ class KhatmaPlan {
     final expectedCount = switch (division) {
       KhatmaDivision.page => 604,
       KhatmaDivision.quarterHizb => 240,
+      KhatmaDivision.juz => 30,
       KhatmaDivision.halfHizb => 120,
       KhatmaDivision.hizb => 60,
     };
