@@ -126,6 +126,6 @@ revoke all on function public.get_tatlu_admin_stats() from public;
 grant execute on function public.get_tatlu_admin_stats() to authenticated;
 
 revoke all on function public.tatlu_has_permission(text) from public;
-grant execute on function public.tatlu_has_permission(text) to authenticated;
+grant execute on function public.tatlu_has_permission(text) to anon, authenticated;
 
 -- Explicitly document that Quran and tafsir assets are immutable from this console.
