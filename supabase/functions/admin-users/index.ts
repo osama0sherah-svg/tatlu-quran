@@ -85,8 +85,8 @@ Deno.serve(async (req) => {
     const target = targetData.user;
     const targetRole = target.app_metadata?.role ?? "user";
 
-    if (callerRole === "admin" && targetRole === "owner") {
-      return respond({ error: "لا يمكن للمدير تعديل حساب مالك النظام." }, 403);
+    if (callerRole === "admin" && ["owner", "admin"].includes(targetRole)) {
+      return respond({ error: "لا يمكن للمدير تعديل حساب مالك النظام أو حساب مدير آخر." }, 403);
     }
 
     if (action === "set_status") {
