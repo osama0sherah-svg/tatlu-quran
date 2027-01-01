@@ -491,7 +491,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
               children: [
                 Expanded(
                   child: Text(
-                    item.isOpenCounter ? 'العدد المسجل: $count' : 'عدد التكرار المطلوب: ${item.repeatCount} مرات • أتممت: $count',
+                    item.isOpenCounter ? 'العدد المسجل: $count' : 'عدد التكرارات المطلوب: ${item.repeatCount} • أتممت: $count',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
