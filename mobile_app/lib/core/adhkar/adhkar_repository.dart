@@ -12,6 +12,7 @@ class AdhkarItem {
     required this.source,
     this.repeatSource,
     this.repeatCount = 1,
+    this.hasSpecifiedRepeatCount = false,
     this.isOpenCounter = false,
   });
 
@@ -21,6 +22,7 @@ class AdhkarItem {
   final String source;
   final String? repeatSource;
   final int repeatCount;
+  final bool hasSpecifiedRepeatCount;
   final bool isOpenCounter;
 
   bool get isQuran => quranRef != null && quranRef!.isNotEmpty;
@@ -33,6 +35,7 @@ class AdhkarItem {
       source: json['source'] as String? ?? '',
       repeatSource: json['repeatSource'] as String?,
       repeatCount: (json['repeatCount'] as num?)?.toInt().clamp(1, 999).toInt() ?? 1,
+      hasSpecifiedRepeatCount: json.containsKey('repeatCount'),
       isOpenCounter: json['isOpenCounter'] as bool? ?? false,
     );
   }
