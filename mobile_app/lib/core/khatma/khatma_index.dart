@@ -50,6 +50,9 @@ class KhatmaIndex {
     required this.quarterStarts,
   });
 
+  static final RegExp _surahPattern = RegExp(
+    r'<sura\\s+index="(\\d+)"\\s+ayas="(\\d+)"',
+  );
   static final RegExp _markerPattern = RegExp(
     r'<(page|quarter)\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"\s*/>',
   );
@@ -58,6 +61,13 @@ class KhatmaIndex {
   final List<KhatmaPosition> quarterStarts;
 
   factory KhatmaIndex.fromXml(String xml) {
+    final surahCounts = <int, int>{
+      for (final match in _surahPattern.allMatches(xml))
+        int.parse(match.group(1)!): int.parse(match.group(2)!),
+    };
+    if (surahCounts.length != 114) {
+      throw const FormatException('بيانات عدد آيات السور غير مكتملة');
+    }
     final rawPages = <({int index, int surah, int ayah})>[];
     final rawQuarters = <({int index, int surah, int ayah})>[];
 
@@ -76,6 +86,14 @@ class KhatmaIndex {
 
     _validateMarkers(rawPages, expectedCount: 604, name: 'page');
     _validateMarkers(rawQuarters, expectedCount: 240, name: 'quarter');
+    for (final marker in [...rawPages, ...rawQuarters]) {
+      final ayahCount = surahCounts[marker.surah];
+      if (ayahCount == null || marker.ayah > ayahCount) {
+        throw FormatException(
+          'موضع قرآني خارج نطاق الآيات: ${marker.surah}:${marker.ayah}',
+        );
+      }
+    }
 
     final pages = rawPages.map((m) => KhatmaPosition(
       surah: m.surah,
