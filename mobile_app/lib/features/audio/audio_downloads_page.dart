@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/audio/audio_download_store.dart';
-import '../../core/audio/reciter_catalog.dart';
 import 'surah_player_page.dart';
 
 class AudioDownloadsPage extends StatefulWidget {
