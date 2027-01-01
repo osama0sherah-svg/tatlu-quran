@@ -39,7 +39,11 @@ void main() {
     }
 
     expect(find.text('البحث في القرآن'), findsOneWidget);
-    expect(find.byType(TextField), findsOneWidget);
+    expect(
+      find.byType(TextField),
+      findsOneWidget,
+      reason: 'محتوى الشاشة بعد التحميل: ${tester.widgetList<Text>(find.byType(Text)).map((w) => w.data).join(' | ')}',
+    );
 
     await tester.enterText(find.byType(TextField), 'الحمد لله');
     await tester.pump();
