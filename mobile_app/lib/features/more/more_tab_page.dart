@@ -214,7 +214,7 @@ class MoreTabPage extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 12),
-        _adminSection(context, textColor, secondaryColor, accent),
+        _adminSection(context, cardColor, textColor, secondaryColor, accent),
         const SizedBox(height: 12),
         _Section(
           title: 'حول التطبيق',
@@ -248,6 +248,7 @@ class MoreTabPage extends StatelessWidget {
 
   Widget _adminSection(
     BuildContext context,
+    Color cardColor,
     Color textColor,
     Color secondaryColor,
     Color accent,
@@ -271,7 +272,7 @@ class MoreTabPage extends StatelessWidget {
           title: 'إدارة تَتْلُو',
           subtitle: 'أدوات إدارية سريعة — الدور: $role',
           icon: Icons.admin_panel_settings_outlined,
-          cardColor: Theme.of(context).cardColor,
+          cardColor: cardColor,
           textColor: textColor,
           secondaryColor: secondaryColor,
           accent: accent,
