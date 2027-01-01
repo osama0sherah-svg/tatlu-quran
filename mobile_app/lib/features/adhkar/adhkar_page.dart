@@ -459,11 +459,36 @@ class _AdhkarPageState extends State<AdhkarPage> {
                 padding: const EdgeInsets.all(24),
                 child: Column(
                   children: [
-                    Icon(Icons.check_circle_outline,
-                        size: 48, color: Theme.of(context).colorScheme.primary),
+                    Icon(
+                      fixedItems.isNotEmpty && completed == fixedItems.length
+                          ? Icons.check_circle_outline
+                          : Icons.flag_outlined,
+                      size: 48,
+                      color: Theme.of(context).colorScheme.primary,
+                    ),
                     const SizedBox(height: 10),
-                    const Text('أتممت جميع أذكار هذا الباب',
-                        style: TextStyle(fontWeight: FontWeight.bold)),
+                    Text(
+                      fixedItems.isNotEmpty && completed == fixedItems.length
+                          ? 'أتممت جميع الأذكار المحددة في هذا الباب'
+                          : 'وصلت إلى نهاية قائمة الأذكار',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    if (fixedItems.isEmpty || completed < fixedItems.length) ...[
+                      const SizedBox(height: 8),
+                      const Text(
+                        'الأذكار التي تخطيتها لم تُحتسب مكتملة، ويمكنك الرجوع إليها.',
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: () => setState(
+                          () => _activeIndex = _firstIncomplete(items),
+                        ),
+                        icon: const Icon(Icons.replay),
+                        label: const Text('العودة لأول ذكر غير مكتمل'),
+                      ),
+                    ],
                   ],
                 ),
               ),
