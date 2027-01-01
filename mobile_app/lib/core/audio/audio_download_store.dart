@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -55,6 +56,8 @@ class AudioDownloadStore {
 
   static const String _indexKey = 'tatlu_audio_downloads_v1';
   static const String _folderName = 'tatlu_audio';
+
+  static final Map<String, Future<void>> _downloadQueues = {};
 
   static String _key(String reciterId, int surah) => '$reciterId:$surah';
 
@@ -127,6 +130,31 @@ class AudioDownloadStore {
     required int surah,
     required String surahName,
   }) async {
+    final key = _key(reciter.id, surah);
+    final previous = _downloadQueues[key] ?? Future<void>.value();
+    final release = Completer<void>();
+    final queued = previous.then((_) => release.future);
+    _downloadQueues[key] = queued;
+    await previous;
+    try {
+      return await _downloadUnlocked(
+        reciter: reciter,
+        surah: surah,
+        surahName: surahName,
+      );
+    } finally {
+      release.complete();
+      if (identical(_downloadQueues[key], queued)) {
+        _downloadQueues.remove(key);
+      }
+    }
+  }
+
+  static Future<DownloadedSurah> _downloadUnlocked({
+    required Reciter reciter,
+    required int surah,
+    required String surahName,
+  }) async {
     if (!reciter.hasSurah(surah)) {
       throw StateError('السورة غير متاحة للقارئ المختار.');
     }
@@ -137,7 +165,9 @@ class AudioDownloadStore {
     }
 
     final directory = await _directory();
-    final safeId = reciter.id.replaceAll(RegExp(r'[^A-Za-z0-9_-]'), '_');
+    // ترميز UTF-8 بصيغة Base64 URL-safe يمنع تصادم معرّفات مختلفة
+    // بعد تنظيف الأحرف، مع الاحتفاظ باسم ملف آمن.
+    final safeId = base64Url.encode(utf8.encode(reciter.id)).replaceAll('=', '');
     final file = File(
       "${directory.path}/${safeId}_${surah.toString().padLeft(3, '0')}.mp3",
     );
