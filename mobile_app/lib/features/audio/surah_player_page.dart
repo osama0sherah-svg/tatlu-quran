@@ -18,10 +18,13 @@ class SurahPlayerPage extends StatefulWidget {
     super.key,
     required this.surah,
     required this.surahName,
+    this.initialReciter,
   });
 
   final int surah;
   final String surahName;
+  /// قارئ مؤقت عند فتح ملف محلي لا تتوفر بياناته في الدليل الحالي.
+  final Reciter? initialReciter;
 
   @override
   State<SurahPlayerPage> createState() => _SurahPlayerPageState();
@@ -65,6 +68,13 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
 
   Future<void> _initialize() async {
     try {
+      final initial = widget.initialReciter;
+      if (initial != null) {
+        if (!mounted) return;
+        setState(() => _reciter = initial);
+        await _start();
+        return;
+      }
       await ReciterCatalog.restoreSelected();
       if (!mounted) return;
       final selected = ReciterCatalog.selected.value;
