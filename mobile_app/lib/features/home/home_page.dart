@@ -40,7 +40,6 @@ class _HomePageState extends State<HomePage> {
   ];
 
   static const List<_ServiceItem> _services = [
-    _ServiceItem('المصحف', 'القراءة بالرسم العثماني', Icons.menu_book_rounded),
     _ServiceItem('التلاوات', 'الاستماع إلى القراء', Icons.headphones_rounded),
     _ServiceItem('البحث', 'ابحث في القرآن الكريم', Icons.search_rounded),
     _ServiceItem('التفسير', 'التفسير والتدبر', Icons.auto_stories_outlined),
@@ -72,9 +71,6 @@ class _HomePageState extends State<HomePage> {
 
   void _openService(String title) {
     switch (title) {
-      case 'المصحف':
-        setState(() => _currentTab = 1);
-        return;
       case 'التلاوات':
         _openRecitations();
         return;
