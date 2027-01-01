@@ -111,7 +111,7 @@ class _KhatmaPageState extends State<KhatmaPage> {
         : _todayFrom;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) => MushafPage(initialPage: startPage),
+        builder: (_) => MushafPage(initialPage: startPage, maxPage: _todayTo),
       ),
     );
     if (!mounted) return;
