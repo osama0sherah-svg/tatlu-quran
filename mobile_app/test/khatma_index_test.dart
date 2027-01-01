@@ -1,4 +1,4 @@
-import 'package:flutter/services.dart';
+import 'dart:math' show min;\n\nimport 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tatlu_quran/core/khatma/khatma_index.dart';
 
@@ -162,6 +162,58 @@ void main() {
         '<quarter index="2" sura="1" aya="1" />',
       );
       expect(() => KhatmaIndex.fromXml(invalid), throwsFormatException);
+    });
+
+    test('daily chunks partition every unit exactly once for every division', () async {
+      final xml = await rootBundle.loadString('assets/quran/quran-data.xml');
+      final index = KhatmaIndex.fromXml(xml);
+      for (final division in KhatmaDivision.values) {
+        final total = index.startsFor(division).length;
+        for (final unitsPerDay in [1, 3, 7, total + 5]) {
+          var nextUnit = 0;
+          while (nextUnit < total) {
+            final range = index.rangeFromUnit(
+              division: division,
+              startIndex: nextUnit,
+              unitsCount: unitsPerDay,
+            );
+            expect(range.startUnit, nextUnit + 1);
+            expect(range.endUnit, min(nextUnit + unitsPerDay, total));
+            nextUnit = range.endUnit;
+          }
+          expect(nextUnit, total);
+        }
+      }
+    });
+
+    test('ends before a boundary at the start of a page, but includes a page when the boundary is mid-page', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      final atPageStart = index.rangeFromUnit(
+        division: KhatmaDivision.quarterHizb,
+        startIndex: 0,
+        unitsCount: 10,
+      );
+      final midPage = index.rangeFromUnit(
+        division: KhatmaDivision.quarterHizb,
+        startIndex: 0,
+        unitsCount: 11,
+      );
+      expect(atPageStart.endExclusive?.ayah, 11);
+      expect(atPageStart.endPage, 1);
+      expect(midPage.endExclusive?.ayah, 12);
+      expect(midPage.endPage, 2);
+    });
+
+    test('rejects a range starting after all units have been completed', () {
+      final index = KhatmaIndex.fromXml(fixture());
+      expect(
+        () => index.rangeFromUnit(
+          division: KhatmaDivision.hizb,
+          startIndex: 60,
+          unitsCount: 1,
+        ),
+        throwsRangeError,
+      );
     });
 
     test('returns null end position for the final unit', () {
