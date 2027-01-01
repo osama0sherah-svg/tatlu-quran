@@ -4,11 +4,11 @@ import 'package:tatlu_quran/core/khatma/khatma_index.dart';
 String fixture() {
   final pages = List<String>.generate(
     604,
-    (i) => '<page index="${i + 1}" sura="1" aya="${i + 1}" />',
+    (i) => '<page index="${i + 1}" sura="1" aya="${(i * 10) + 1}" />',
   ).join('\n');
   final quarters = List<String>.generate(
     240,
-    (i) => '<quarter index="${i + 1}" sura="${i + 1}" aya="1" />',
+    (i) => '<quarter index="${i + 1}" sura="1" aya="${i + 1}" />',
   ).join('\n');
   return '<quran><pages>$pages</pages><quarters>$quarters</quarters></quran>';
 }
@@ -33,7 +33,8 @@ void main() {
       expect(range.startUnit, 1);
       expect(range.endUnit, 3);
       expect(range.start.surah, 1);
-      expect(range.endExclusive?.surah, 4);
+      expect(range.endExclusive?.surah, 1);
+      expect(range.endExclusive?.ayah, 4);
     });
 
     test('allows multiple unit boundaries on the same Mushaf page', () {
