@@ -25,6 +25,18 @@ void main() {
     expect(LastReadingStore.page, 1);
   });
 
+  test('last reading timestamp updates when a page is saved', () async {
+    final before = DateTime.now().toUtc();
+    await LastReadingStore.savePage(42);
+    final updatedAt = LastReadingStore.lastUpdatedAt;
+    final after = DateTime.now().toUtc();
+
+    expect(LastReadingStore.page, 42);
+    expect(updatedAt, isNot(DateTime.fromMillisecondsSinceEpoch(0)));
+    expect(updatedAt.isBefore(before), isFalse);
+    expect(updatedAt.isAfter(after), isFalse);
+  });
+
   test('Quran font size is saved within supported range', () async {
     await LastReadingStore.saveFontSize(28);
     expect(LastReadingStore.fontSize, 28);
