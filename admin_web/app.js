@@ -6,6 +6,7 @@ const $ = (id) => document.getElementById(id);
 const loginView = $("loginView");
 const dashboardView = $("dashboardView");
 let activeRole = null;
+
 const roleViews = {
   owner: ["stats", "users", "reciters", "announcements", "settings", "audit"],
   admin: ["stats", "users", "reciters", "announcements", "settings", "audit"],
@@ -20,9 +21,12 @@ function message(text, isError = false) {
   $("appMessage").textContent = text;
   $("appMessage").style.color = isError ? "#a33b45" : "#23704e";
 }
-function loginMessage(text) { $("loginMessage").textContent = text; }
+function loginMessage(text) {
+  $("loginMessage").textContent = text;
+}
 
 function setView(name) {
+  if (!canView(name)) return message("لا تملك صلاحية فتح هذا القسم.", true);
   document.querySelectorAll(".view").forEach((node) => {
     node.hidden = node.id !== "view-" + name;
   });
@@ -35,31 +39,39 @@ function setView(name) {
     reciters: "القراء والتلاوات",
     announcements: "الإشعارات والإعلانات",
     settings: "إعدادات التطبيق",
+    audit: "سجل التدقيق",
   };
   $("viewTitle").textContent = titles[name] || "لوحة الإدارة";
   if (name === "stats") loadStats();
   if (name === "users") loadUsers();
   if (name === "reciters") loadReciters();
   if (name === "announcements") loadAnnouncements();
-  if (name === "settings") loadSettings();\n  if (name === "audit") loadAudit();
+  if (name === "settings") loadSettings();
+  if (name === "audit") loadAudit();
 }
 
 async function enterDashboard(session) {
   const user = session && session.user;
   if (!user) return showLogin();
-  const role = user.app_metadata?.role;\n  if (!roleViews[role]) {
+  const role = user.app_metadata?.role;
+  if (!roleViews[role]) {
     await supabase.auth.signOut();
     showLogin();
     loginMessage("هذا الحساب لا يملك صلاحية إدارة تَتْلُو.");
     return;
   }
+  activeRole = role;
+  document.querySelectorAll(".nav-item").forEach((button) => {
+    button.hidden = !canView(button.dataset.view);
+  });
   loginView.hidden = true;
   dashboardView.hidden = false;
-  $("adminEmail").textContent = user.email || "";
+  $("adminEmail").textContent = (user.email || "") + " · " + role;
   setView("stats");
 }
 
 function showLogin() {
+  activeRole = null;
   dashboardView.hidden = true;
   loginView.hidden = false;
 }
