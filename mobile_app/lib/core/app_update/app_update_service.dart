@@ -25,7 +25,7 @@ class AppUpdateService {
 
   static const String settingKey = 'tatlu_update_policy';
   static final RegExp _versionPattern =
-      RegExp(r'^\d+\.\d+\.\d+(?:\+\d+)?$');
+      RegExp(r'^\\d+\\.\\d+\\.\\d+(?:\\+\\d+)?$');
 
   /// Returns null when cloud settings are unavailable, unpublished, invalid,
   /// or when the installed app is already current. Network errors are ignored.
@@ -45,48 +45,55 @@ class AppUpdateService {
       final value = row['value'];
       if (value is! Map) return null;
 
-      final latest = value['latest_version'];
-      final minimum = value['minimum_supported_version'];
-      final notes = value['release_notes'];
-      final rawUrl = value['download_url'];
-      if (latest is! String ||
-          minimum is! String ||
-          !_versionPattern.hasMatch(latest) ||
-          !_versionPattern.hasMatch(minimum) ||
-          compareVersions(minimum, latest) > 0 ||
-          rawUrl is! String) {
-        return null;
-      }
-
-      final uri = Uri.tryParse(rawUrl.trim());
-      if (uri == null ||
-          uri.scheme != 'https' ||
-          uri.host.isEmpty) {
-        return null;
-      }
-
       final package = await PackageInfo.fromPlatform();
       final installed = package.buildNumber.isEmpty
           ? package.version
           : '${package.version}+${package.buildNumber}';
-
-      final latestComparison = compareVersions(latest, installed);
-      final minimumComparison = compareVersions(minimum, installed);
-      if (latestComparison <= 0) return null;
-
-      final forcedByMinimum = minimumComparison > 0;
-      final forcedByPolicy = value['force_update'] == true;
-      return AppUpdateInfo(
-        latestVersion: latest,
-        minimumSupportedVersion: minimum,
-        releaseNotes: notes is String ? notes : '',
-        downloadUrl: uri,
-        isMandatory: forcedByMinimum || forcedByPolicy,
-      );
+      return parsePolicy(value, installed);
     } catch (_) {
       // Updates must never prevent offline use or normal startup.
       return null;
     }
+  }
+
+  /// Validates a release policy and determines whether it applies to [installedVersion].
+  /// Kept pure so policy behavior can be unit-tested without a live Supabase project.
+  static AppUpdateInfo? parsePolicy(
+    Map<dynamic, dynamic> value,
+    String installedVersion,
+  ) {
+    final latest = value['latest_version'];
+    final minimum = value['minimum_supported_version'];
+    final notes = value['release_notes'];
+    final rawUrl = value['download_url'];
+    if (latest is! String ||
+        minimum is! String ||
+        !_versionPattern.hasMatch(latest) ||
+        !_versionPattern.hasMatch(minimum) ||
+        !_versionPattern.hasMatch(installedVersion) ||
+        compareVersions(minimum, latest) > 0 ||
+        rawUrl is! String) {
+      return null;
+    }
+
+    final uri = Uri.tryParse(rawUrl.trim());
+    if (uri == null || uri.scheme != 'https' || uri.host.isEmpty) {
+      return null;
+    }
+
+    final latestComparison = compareVersions(latest, installedVersion);
+    if (latestComparison <= 0) return null;
+
+    final forcedByMinimum =
+        compareVersions(minimum, installedVersion) > 0;
+    final forcedByPolicy = value['force_update'] == true;
+    return AppUpdateInfo(
+      latestVersion: latest,
+      minimumSupportedVersion: minimum,
+      releaseNotes: notes is String ? notes : '',
+      downloadUrl: uri,
+      isMandatory: forcedByMinimum || forcedByPolicy,
+    );
   }
 
   /// Compares numeric major.minor.patch, then Flutter build number.
