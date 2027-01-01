@@ -254,8 +254,12 @@ class _KhatmaPageState extends State<KhatmaPage> {
         ? null
         : index.rangeForDay(
             division: _division,
-            dayIndex: done ~/ perDay,
-            unitsPerDay: perDay,
+            dayIndex: done ~/ (_pending && _pendingUnitsPerDay != null
+                ? _pendingUnitsPerDay!
+                : perDay),
+            unitsPerDay: _pending && _pendingUnitsPerDay != null
+                ? _pendingUnitsPerDay!
+                : perDay,
           );
     final percent = (done * 100 / total).round();
     final expected = (((DateTime.now().difference(_startDate).inDays + 1) *
