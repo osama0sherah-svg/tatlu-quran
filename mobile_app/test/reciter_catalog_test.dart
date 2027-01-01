@@ -21,15 +21,27 @@ void main() {
     expect(() => reciter.surahUrl(3), throwsArgumentError);
   });
 
-  test('an unspecified surah list represents all 114 surahs', () {
+  test('an unspecified surah list does not assume all surahs exist', () {
     final reciter = Reciter.fromJson({
-      'id': 'test-all',
-      'name': 'قارئ شامل',
+      'id': 'test-unknown',
+      'name': 'قارئ غير محدد',
       'base': 'https://example.com/audio/',
     });
 
-    expect(reciter.availableSurahCount, 114);
-    expect(reciter.hasSurah(114), isTrue);
+    expect(reciter.availableSurahCount, 0);
+    expect(reciter.hasSurah(114), isFalse);
+    expect(() => reciter.surahUrl(1), throwsArgumentError);
+  });
+
+  test('rejects a non-HTTPS final audio URL', () {
+    final reciter = Reciter.fromJson({
+      'id': 'test-insecure',
+      'name': 'قارئ غير آمن',
+      'base': 'http://example.com/audio/',
+      'surahList': [1],
+    });
+
+    expect(() => reciter.surahUrl(1), throwsFormatException);
   });
 
   test('parses the documented MP3Quran v3 reciter response', () {
