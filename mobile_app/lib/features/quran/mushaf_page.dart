@@ -10,6 +10,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/theme/quran_text_style.dart';
 import 'ayah_sheet.dart';
 import 'mushaf_svg_page.dart';
+import '../search/search_page.dart';
 
 class MushafPage extends StatefulWidget {
   const MushafPage({super.key, this.initialPage, this.minPage = 1, this.maxPage = totalPages});
@@ -95,6 +96,41 @@ class _MushafPageState extends State<MushafPage> {
     _controller.jumpToPage(safePage - _minPage);
     setState(() => _currentPage = safePage);
     unawaited(LastReadingStore.savePage(safePage));
+  }
+
+  Future<void> _openSearch() async {
+    final page = await Navigator.of(context).push<int>(
+      MaterialPageRoute<int>(builder: (_) => const SearchPage()),
+    );
+    if (page != null && mounted) _goToPage(page);
+  }
+
+  Future<void> _showSurahIndex() async {
+    final page = await showDialog<int>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('فهرس السور'),
+        content: SizedBox(
+          width: double.maxFinite,
+          height: 420,
+          child: ListView.builder(
+            itemCount: 114,
+            itemBuilder: (context, index) {
+              final surah = index + 1;
+              final ayahs = _repository.ayahsOfSurah(surah);
+              final firstPage = ayahs.isEmpty ? 1 : ayahs.first.page;
+              return ListTile(
+                dense: true,
+                title: Text(_surahName(surah)),
+                subtitle: Text('السورة $surah - صفحة $firstPage'),
+                onTap: () => Navigator.pop(dialogContext, firstPage),
+              );
+            },
+          ),
+        ),
+      ),
+    );
+    if (page != null && mounted) _goToPage(page);
   }
 
   Future<void> _showJumpDialog() async {
@@ -255,6 +291,16 @@ class _MushafPageState extends State<MushafPage> {
           appBar: AppBar(
             title: Text('المصحف - صفحة $_currentPage'),
             actions: [
+              IconButton(
+                tooltip: 'فهرس السور',
+                onPressed: _showSurahIndex,
+                icon: const Icon(Icons.list_alt_rounded),
+              ),
+              IconButton(
+                tooltip: 'البحث في القرآن',
+                onPressed: _openSearch,
+                icon: const Icon(Icons.search_rounded),
+              ),
               IconButton(
                 tooltip: 'تصغير الخط',
                 onPressed: () => _changeFont(-1),
