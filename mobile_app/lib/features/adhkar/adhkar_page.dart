@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/adhkar/adhkar_progress_store.dart';
@@ -25,6 +27,14 @@ class _AdhkarPageState extends State<AdhkarPage> {
   void initState() {
     super.initState();
     _loading = _load();
+  }
+
+  @override
+  void dispose() {
+    for (final section in _AdhkarSection.values) {
+      unawaited(AdhkarProgressStore.reset(section.name));
+    }
+    super.dispose();
   }
 
   Future<_LoadedAdhkar> _load() async {
