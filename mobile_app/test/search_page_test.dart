@@ -8,11 +8,14 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   testWidgets('search result opens the matching Mushaf page', (tester) async {
-    // Load bundled assets outside fake async so the page's FutureBuilder can
-    // observe completed asset reads in the widget test environment.
+    // Read real bundled data outside fake async. The page receives completed
+    // data loaders so this widget test exercises search and navigation without
+    // starting a platform-channel asset read from the fake-async zone.
+    late final List<Ayah> ayahs;
+    late final String metadata;
     await tester.runAsync(() async {
-      await QuranRepository().loadAyahs();
-      await rootBundle.loadString(QuranRepository.metadataAssetPath);
+      ayahs = await QuranRepository().loadAyahs();
+      metadata = await rootBundle.loadString(QuranRepository.metadataAssetPath);
     });
 
     int? openedPage;
@@ -26,7 +29,10 @@ void main() {
                 onPressed: () async {
                   openedPage = await Navigator.of(context).push<int>(
                     MaterialPageRoute<int>(
-                      builder: (_) => const SearchPage(),
+                      builder: (_) => SearchPage(
+                        ayahLoader: () async => ayahs,
+                        metadataLoader: () async => metadata,
+                      ),
                     ),
                   );
                 },
@@ -41,12 +47,10 @@ void main() {
     await tester.tap(find.text('افتح البحث'));
     await tester.pump();
 
-    // Assets are preloaded above; allow the FutureBuilder to rebuild.
-    // Do not use pumpAndSettle: autofocus/focus transitions can keep frames
-    // scheduled even after the search data is ready. Wait for the actual UI.
-    for (var i = 0; i < 30 && find.byType(TextField).evaluate().isEmpty; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
+    // The injected loaders resolve immediately; pump their FutureBuilder
+    // continuations without waiting for autofocus/focus animations to settle.
+    await tester.pump();
+    await tester.pump();
 
     expect(find.text('البحث في القرآن'), findsOneWidget);
     expect(
