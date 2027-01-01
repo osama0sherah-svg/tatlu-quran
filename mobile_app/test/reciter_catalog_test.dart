@@ -32,3 +32,74 @@ void main() {
     expect(reciter.hasSurah(114), isTrue);
   });
 }
+
+
+  test('parses the documented MP3Quran v3 reciter response', () {
+    final reciters = ReciterCatalog.parseApiResponse({
+      'reciters': [
+        {
+          'id': 1,
+          'name': 'إبراهيم الأخضر',
+          'moshaf': [
+            {
+              'id': 1,
+              'name': 'حفص عن عاصم - مرتل',
+              'server': 'https://server6.mp3quran.net/akdr',
+              'surah_total': 3,
+              'surah_list': '1,2,114',
+            },
+            {
+              'id': 2,
+              'name': 'رواية أخرى',
+              'server': 'https://server.example/other/',
+              'surah_list': '2,18',
+            },
+          ],
+        },
+        {
+          'id': 2,
+          'name': 'قارئ بلا بيانات صالحة',
+          'moshaf': [
+            {
+              'id': 3,
+              'name': 'غير مكتمل',
+              'server': '',
+              'surah_list': '1,2',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(reciters, hasLength(2));
+    expect(reciters[0].name, 'إبراهيم الأخضر');
+    expect(reciters[0].id, '1-1');
+    expect(reciters[0].surahUrl(1),
+        'https://server6.mp3quran.net/akdr/001.mp3');
+    expect(reciters[0].hasSurah(114), isTrue);
+    expect(reciters[0].hasSurah(3), isFalse);
+    expect(reciters[1].id, '1-2');
+    expect(reciters[1].surahUrl(18),
+        'https://server.example/other/018.mp3');
+  });
+
+  test('ignores malformed or unavailable recitation entries', () {
+    final reciters = ReciterCatalog.parseApiResponse({
+      'reciters': [
+        {
+          'id': 1,
+          'name': 'قارئ',
+          'moshaf': [
+            {
+              'id': 1,
+              'name': 'بدون قائمة سور',
+              'server': 'https://server.example/',
+              'surah_list': '',
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(reciters, isEmpty);
+  });
