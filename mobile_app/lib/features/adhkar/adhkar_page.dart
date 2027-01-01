@@ -478,7 +478,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
               alignment: AlignmentDirectional.centerStart,
               child: Chip(
                 avatar: Icon(item.isOpenCounter ? Icons.touch_app_outlined : Icons.repeat, size: 18),
-                label: Text(item.isOpenCounter ? 'عداد مفتوح' : item.repeatCount == 1 ? 'يُقال مرة واحدة' : 'يُكرر ${item.repeatCount} مرة'),
+                label: Text(item.isOpenCounter ? 'عداد مفتوح' : !item.hasSpecifiedRepeatCount ? 'لا يوجد عدد محدد' : item.repeatCount == 1 ? 'يُقال مرة واحدة' : 'يُكرر ${item.repeatCount} مرة'),
               ),
             ),
             if (item.narrator != null || item.source.isNotEmpty || item.repeatSource != null) ...[
@@ -511,7 +511,9 @@ class _AdhkarPageState extends State<AdhkarPage> {
               children: [
                 Expanded(
                   child: Text(
-                    item.isOpenCounter ? 'العدد المسجل: $count' : 'المطلوب: ${item.repeatCount} • أتممت: $count',
+                    item.isOpenCounter || !item.hasSpecifiedRepeatCount
+                        ? 'المرات المسجلة: $count'
+                        : 'المطلوب: ${item.repeatCount} • أتممت: $count',
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
                 ),
