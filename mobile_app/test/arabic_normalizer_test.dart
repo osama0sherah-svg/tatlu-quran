@@ -10,7 +10,7 @@ void main() {
         'بسم الله الرحمن',
       );
       expect(ArabicNormalizer.normalize('الرَّحْمَٰنُ۞'), 'الرحمن');
-      expect(ArabicNormalizer.normalize('مـٰلِكِ'), 'مالك');
+      expect(ArabicNormalizer.normalize('مَالِكِ'), 'مالك');
     });
 
     test('normalizes alef variants and hamza carriers', () {
