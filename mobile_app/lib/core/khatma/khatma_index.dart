@@ -182,12 +182,29 @@ class KhatmaIndex {
     if (unitsPerDay < 1) {
       throw ArgumentError.value(unitsPerDay, 'unitsPerDay');
     }
+    return rangeFromUnit(
+      division: division,
+      startIndex: dayIndex * unitsPerDay,
+      unitsCount: unitsPerDay,
+    );
+  }
+
+  /// Builds the next range from the exact completed-unit position, even when
+  /// the user changes the daily amount midway through a khatma.
+  KhatmaRange rangeFromUnit({
+    required KhatmaDivision division,
+    required int startIndex,
+    required int unitsCount,
+  }) {
+    if (startIndex < 0) throw ArgumentError.value(startIndex, 'startIndex');
+    if (unitsCount < 1) {
+      throw ArgumentError.value(unitsCount, 'unitsCount');
+    }
     final units = startsFor(division);
-    final first = dayIndex * unitsPerDay;
-    if (first >= units.length) {
+    if (startIndex >= units.length) {
       throw RangeError('اكتملت وحدات الختمة');
     }
-    final end = (first + unitsPerDay).clamp(0, units.length).toInt();
+    final end = (startIndex + unitsCount).clamp(0, units.length).toInt();
     final endExclusive = end < units.length ? units[end] : null;
     var endPage = 604;
     if (endExclusive != null) {
@@ -195,12 +212,14 @@ class KhatmaIndex {
       final boundaryStartsPage = pageStart.surah == endExclusive.surah &&
           pageStart.ayah == endExclusive.ayah;
       endPage = boundaryStartsPage ? endExclusive.page - 1 : endExclusive.page;
-      if (endPage < units[first].page) endPage = units[first].page;
+      if (endPage < units[startIndex].page) {
+        endPage = units[startIndex].page;
+      }
     }
     return KhatmaRange(
-      startUnit: first + 1,
+      startUnit: startIndex + 1,
       endUnit: end,
-      start: units[first],
+      start: units[startIndex],
       endExclusive: endExclusive,
       endPage: endPage,
     );
