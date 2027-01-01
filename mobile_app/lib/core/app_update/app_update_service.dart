@@ -1,7 +1,7 @@
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'supabase_config.dart';
+import '../cloud/supabase_config.dart';
 
 /// A validated public release policy read from app_settings.
 class AppUpdateInfo {
