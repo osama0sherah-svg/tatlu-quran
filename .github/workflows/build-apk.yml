@@ -54,6 +54,9 @@ jobs:
       - name: Analyze
         run: flutter analyze --no-fatal-infos
 
+      - name: Validate web admin JavaScript syntax
+        run: node --check --input-type=module < ../admin_web/app.js
+
       - name: Test
         run: flutter test
 
