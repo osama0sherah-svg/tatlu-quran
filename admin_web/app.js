@@ -5,6 +5,16 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 const $ = (id) => document.getElementById(id);
 const loginView = $("loginView");
 const dashboardView = $("dashboardView");
+let activeRole = null;
+const roleViews = {
+  owner: ["stats", "users", "reciters", "announcements", "settings", "audit"],
+  admin: ["stats", "users", "reciters", "announcements", "settings", "audit"],
+  app_manager: ["stats", "users", "reciters", "announcements", "settings", "audit"],
+  content_manager: ["stats", "reciters", "announcements", "audit"],
+  support: ["stats", "users"],
+  auditor: ["stats", "audit"],
+};
+const canView = (name) => (roleViews[activeRole] || []).includes(name);
 
 function message(text, isError = false) {
   $("appMessage").textContent = text;
@@ -31,13 +41,13 @@ function setView(name) {
   if (name === "users") loadUsers();
   if (name === "reciters") loadReciters();
   if (name === "announcements") loadAnnouncements();
-  if (name === "settings") loadSettings();
+  if (name === "settings") loadSettings();\n  if (name === "audit") loadAudit();
 }
 
 async function enterDashboard(session) {
   const user = session && session.user;
   if (!user) return showLogin();
-  if (!user.app_metadata || user.app_metadata.role !== "admin") {
+  const role = user.app_metadata?.role;\n  if (!roleViews[role]) {
     await supabase.auth.signOut();
     showLogin();
     loginMessage("هذا الحساب لا يملك صلاحية إدارة تَتْلُو.");
@@ -74,21 +84,15 @@ document.querySelectorAll(".nav-item").forEach((button) => {
   button.addEventListener("click", () => setView(button.dataset.view));
 });
 
-async function countRows(table) {
-  const result = await supabase.from(table).select("*", { count: "exact", head: true });
-  if (result.error) throw result.error;
-  return result.count || 0;
-}
-
 async function loadStats() {
   try {
-    const values = await Promise.all([
-      countRows("profiles"), countRows("notes"),
-      countRows("favorites"), countRows("bookmarks"),
-    ]);
-    ["statUsers", "statNotes", "statFavorites", "statBookmarks"].forEach((id, i) => {
-      $(id).textContent = values[i].toLocaleString("ar");
-    });
+    const result = await supabase.rpc("get_tatlu_admin_stats");
+    if (result.error) throw result.error;
+    const stats = result.data || {};
+    $("statUsers").textContent = Number(stats.users || 0).toLocaleString("ar");
+    $("statNotes").textContent = Number(stats.notes || 0).toLocaleString("ar");
+    $("statFavorites").textContent = Number(stats.favorites || 0).toLocaleString("ar");
+    $("statBookmarks").textContent = Number(stats.bookmarks || 0).toLocaleString("ar");
     message("تم تحديث الإحصاءات.");
   } catch (error) {
     message("تعذر تحميل الإحصاءات: " + error.message, true);
@@ -238,6 +242,26 @@ $("settingForm").addEventListener("submit", async (event) => {
   message("تم حفظ الإعداد.");
   await loadSettings();
 });
+
+
+async function loadAudit() {
+  const body = $("auditTable");
+  body.innerHTML = "<tr><td colspan='5'>جارٍ التحميل...</td></tr>";
+  const result = await supabase.from("admin_audit_log")
+    .select("id,action,entity_type,entity_id,admin_id,created_at")
+    .order("created_at", { ascending: false }).limit(200);
+  if (result.error) {
+    body.innerHTML = "";
+    return message("تعذر تحميل سجل التدقيق: " + result.error.message, true);
+  }
+  body.innerHTML = result.data.length ? result.data.map((item) =>
+    "<tr><td>" + escapeHtml(item.action) + "</td><td>" +
+    escapeHtml(item.entity_type) + "</td><td>" +
+    escapeHtml(item.entity_id || "—") + "</td><td dir='ltr'>" +
+    escapeHtml(item.admin_id || "—") + "</td><td>" +
+    formatDate(item.created_at) + "</td></tr>"
+  ).join("") : "<tr><td colspan='5'>لا توجد أحداث مسجلة بعد.</td></tr>";
+}
 
 $("refreshUsers").addEventListener("click", loadUsers);
 $("refreshReciters").addEventListener("click", loadReciters);
