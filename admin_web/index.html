@@ -110,6 +110,20 @@
             <button type="submit">حفظ الإعداد</button>
           </form>
         </article>
+        <article class="panel">
+          <h2>إدارة إصدار التطبيق</h2>
+          <p class="muted small">تُنشر هذه المعلومات للتطبيقات المثبتة. الحد الأدنى للإصدار يحدد الإصدارات التي يجب أن تحدّث قبل المتابعة. لا يرفع هذا النموذج ملف APK تلقائيًا.</p>
+          <form id="releaseForm" class="form-grid">
+            <label>أحدث إصدار<input id="releaseVersion" required placeholder="0.3.1+2" inputmode="decimal"></label>
+            <label>أقل إصدار مسموح<input id="releaseMinimum" required placeholder="0.3.0+1" inputmode="decimal"></label>
+            <label class="wide">رابط تحميل التحديث (HTTPS)<input id="releaseUrl" type="url" placeholder="https://..."></label>
+            <label class="wide">ملاحظات الإصدار<textarea id="releaseNotes" rows="4" placeholder="أبرز التحسينات والإصلاحات..."></textarea></label>
+            <label class="check-label"><input id="releaseMandatory" type="checkbox"> فرض التحديث على الإصدارات الأقدم من الحد الأدنى</label>
+            <label class="check-label"><input id="releasePublished" type="checkbox" checked> نشر معلومات هذا الإصدار للتطبيق</label>
+            <button type="submit">حفظ إعدادات الإصدار</button>
+          </form>
+          <p id="releaseStatus" class="muted small" role="status"></p>
+        </article>
         <article class="panel"><h2>الإعدادات الحالية</h2><div id="settingsList" class="item-list"></div></article>
       </section>
 
