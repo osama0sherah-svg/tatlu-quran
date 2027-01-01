@@ -189,8 +189,8 @@ async function loadAnnouncements() {
     "</strong><p>" + escapeHtml(item.body) + "</p><span class='status " +
     (item.enabled ? "" : "off") + "'>" + (item.enabled ? "منشور" : "مسودة / متوقف") +
     "</span></div><div class='row-actions'><button class='secondary-button' data-toggle-announcement='" +
-    item.id + "' data-enabled='" + item.enabled + "'>" + (item.enabled ? "إيقاف" : "نشر") +
-    "</button><button class='secondary-button' data-delete-announcement='" + item.id +
+    escapeHtml(item.id) + "' data-enabled='" + item.enabled + "'>" + (item.enabled ? "إيقاف" : "نشر") +
+    "</button><button class='secondary-button' data-delete-announcement='" + escapeHtml(item.id) +
     "'>حذف</button></div></article>"
   ).join("") : "<p class='muted'>لا توجد إشعارات.</p>";
   host.querySelectorAll("[data-toggle-announcement]").forEach((button) => {
@@ -204,8 +204,11 @@ async function loadAnnouncements() {
   });
   host.querySelectorAll("[data-delete-announcement]").forEach((button) => {
     button.addEventListener("click", async () => {
-      const deleted = await supabase.from("announcements").delete().eq("id", button.dataset.deleteAnnouncement);
+      if (!confirm("هل تريد حذف هذا الإشعار نهائيًا؟")) return;
+      const deleted = await supabase.from("announcements")
+        .delete().eq("id", button.dataset.deleteAnnouncement);
       if (deleted.error) return message(deleted.error.message, true);
+      message("تم حذف الإشعار.");
       await loadAnnouncements();
     });
   });
