@@ -61,7 +61,18 @@ jobs:
         run: flutter test
 
       - name: Build lightweight release APK for this Android device
-        run: flutter build apk --release --target-platform android-arm64
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            flutter build apk --release --target-platform android-arm64 \\
+              --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
+              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+          else
+            echo "::warning::Supabase build secrets are not configured; update checking will be disabled in this APK."
+            flutter build apk --release --target-platform android-arm64
+          fi
 
       - name: Prepare APK for upload
         run: cp build/app/outputs/flutter-apk/app-release.apk ../TATLU-Android-arm64.apk
