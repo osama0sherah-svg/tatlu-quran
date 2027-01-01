@@ -301,7 +301,66 @@ $("announcementForm").addEventListener("submit", async (event) => {
   await loadAnnouncements();
 });
 
+const RELEASE_SETTING_KEY = "tatlu_update_policy";
+
+async function loadReleaseSettings() {
+  const status = $("releaseStatus");
+  status.textContent = "جارٍ تحميل بيانات الإصدار...";
+  const result = await supabase.from("app_settings")
+    .select("value,is_public").eq("key", RELEASE_SETTING_KEY).maybeSingle();
+  if (result.error) {
+    status.textContent = "تعذر تحميل بيانات الإصدار: " + result.error.message;
+    return;
+  }
+  const value = result.data?.value || {};
+  $("releaseVersion").value = value.latest_version || "0.3.0+1";
+  $("releaseMinimum").value = value.minimum_supported_version || "0.3.0+1";
+  $("releaseUrl").value = value.download_url || "";
+  $("releaseNotes").value = value.release_notes || "";
+  $("releaseMandatory").checked = Boolean(value.force_update);
+  $("releasePublished").checked = result.data?.is_public ?? true;
+  status.textContent = result.data ? "تم تحميل إعدادات الإصدار الحالية." : "لم تُنشر بيانات إصدار بعد.";
+}
+
+$("releaseForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const latest = $("releaseVersion").value.trim();
+  const minimum = $("releaseMinimum").value.trim();
+  const url = $("releaseUrl").value.trim();
+  const versionPattern = /^\\d+\\.\\d+\\.\\d+(?:\\+\\d+)?$/;
+  if (!versionPattern.test(latest) || !versionPattern.test(minimum)) {
+    return message("صيغة الإصدار يجب أن تكون مثل 0.3.1+2.", true);
+  }
+  if (url) {
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== "https:") throw new Error("HTTPS required");
+    } catch (_) {
+      return message("رابط التحميل يجب أن يكون رابط HTTPS صالحًا.", true);
+    }
+  }
+  const value = {
+    latest_version: latest,
+    minimum_supported_version: minimum,
+    download_url: url,
+    release_notes: $("releaseNotes").value.trim(),
+    force_update: $("releaseMandatory").checked,
+    published_at: new Date().toISOString(),
+  };
+  const saved = await supabase.from("app_settings").upsert({
+    key: RELEASE_SETTING_KEY,
+    value,
+    is_public: $("releasePublished").checked,
+    updated_at: new Date().toISOString(),
+  });
+  if (saved.error) return message("تعذر حفظ إعدادات الإصدار: " + saved.error.message, true);
+  message("تم حفظ إعدادات الإصدار.");
+  $("releaseStatus").textContent = "آخر تحديث: " + new Date().toLocaleString("ar");
+  await loadSettings();
+});
+
 async function loadSettings() {
+  await loadReleaseSettings();
   const host = $("settingsList");
   host.textContent = "جارٍ التحميل...";
   const result = await supabase.from("app_settings").select("*").order("key");
