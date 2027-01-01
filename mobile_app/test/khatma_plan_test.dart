@@ -31,6 +31,18 @@ void main() {
       expect(range.unitCount, 2);
     });
 
+
+    test('accepts exactly thirty juz boundaries', () {
+      final plan = KhatmaPlan(
+        division: KhatmaDivision.juz,
+        unitStartPages: List<int>.generate(30, (index) => index * 20 + 1),
+      );
+      final range = plan.rangeForDay(dayIndex: 0, unitsPerDay: 3);
+      expect(range.startPage, 1);
+      expect(range.endPage, 60);
+      expect(range.unitCount, 3);
+    });
+
     test('rejects missing or invalid unit boundary data', () {
       expect(
         () => KhatmaPlan(
