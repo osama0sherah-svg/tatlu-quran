@@ -36,7 +36,8 @@ Deno.serve(async (req) => {
 
   const caller = authData.user;
   const callerRole = caller.app_metadata?.role;
-  if (!["owner", "admin"].includes(callerRole)) {
+  const canReadAccounts = ["owner", "admin", "app_manager", "support"].includes(callerRole);
+  if (!canReadAccounts) {
     return respond({ error: "Insufficient permissions." }, 403);
   }
 
@@ -72,6 +73,10 @@ Deno.serve(async (req) => {
         };
       });
       return respond({ users, page, has_more: data.users.length === 100 });
+    }
+
+    if (!["owner", "admin"].includes(callerRole)) {
+      return respond({ error: "إدارة حالة الحسابات والصلاحيات غير متاحة لهذا الدور." }, 403);
     }
 
     const userId = String(payload?.user_id || "");
