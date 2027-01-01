@@ -10,8 +10,8 @@
 
 ## الخطوط
 
-- Tajawal: SIL Open Font License 1.1؛ راجع ملف OFL.txt المرفق في مجلد الخطوط.
-- Amiri Quran: يُنسب إلى The Amiri Quran Project Authors؛ راجع إشعار الخط والترخيص المرفق مع إصدار الخط.
+- Tajawal: Copyright 2018 Boutros International. مرخّص بموجب SIL Open Font License 1.1. النص الكامل مرفق في `mobile_app/assets/fonts/Tajawal-OFL.txt`. المصدر: https://github.com/googlefonts/tajawal.
+- Amiri Quran: Copyright 2010-2022 The Amiri Quran Project Authors. مرخّص بموجب SIL Open Font License 1.1. إشعار الحقوق والنص الكامل مرفقان في `mobile_app/assets/fonts/OFL.txt`. المصدر: https://github.com/aliftype/amiri.
 
 ## التفسير الميسّر
 
@@ -28,4 +28,4 @@
 
 ## الحزم البرمجية
 
-الحزم المباشرة موضحة في mobile_app/pubspec.yaml، والحزم غير المباشرة في mobile_app/pubspec.lock. يجب إرفاق ناتج flutter pub licenses عند تجهيز الإصدار النهائي.
+الحزم المباشرة موضحة في mobile_app/pubspec.yaml، والحزم غير المباشرة في mobile_app/pubspec.lock. تعرض شاشة «حول التطبيق» سجل Flutter المدمج عبر `showLicensePage`؛ ويجب حفظ ناتج `flutter pub licenses` ضمن مستندات كل إصدار.
