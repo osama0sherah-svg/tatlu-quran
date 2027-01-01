@@ -1,4 +1,6 @@
-import 'dart:math' show min;\n\nimport 'package:flutter/services.dart';
+import 'dart:math' show min;
+
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tatlu_quran/core/khatma/khatma_index.dart';
 
