@@ -51,7 +51,7 @@ class KhatmaIndex {
   });
 
   static final RegExp _surahPattern = RegExp(
-    r'<sura\\s+index="(\\d+)"\\s+ayas="(\\d+)"',
+    r'<sura\s+index="(\d+)"\s+ayas="(\d+)"',
   );
   static final RegExp _markerPattern = RegExp(
     r'<(page|quarter)\s+index="(\d+)"\s+sura="(\d+)"\s+aya="(\d+)"\s*/>',
