@@ -137,9 +137,11 @@ async function loadUsers() {
     const suspended = user.banned_until && new Date(user.banned_until) > new Date();
     const statusLabel = suspended ? "موقوف" : "نشط";
     const statusClass = suspended ? "off" : "";
-    const statusButton = "<button class='secondary-button' data-user-status='" +
-      escapeHtml(user.id) + "' data-next-status='" + (suspended ? "active" : "suspended") +
-      "'>" + (suspended ? "إعادة التفعيل" : "إيقاف الحساب") + "</button>";
+    const statusButton = ["owner", "admin"].includes(activeRole)
+      ? "<button class='secondary-button' data-user-status='" +
+        escapeHtml(user.id) + "' data-next-status='" + (suspended ? "active" : "suspended") +
+        "'>" + (suspended ? "إعادة التفعيل" : "إيقاف الحساب") + "</button>"
+      : "";
     const roleControl = activeRole === "owner" && user.role !== "owner"
       ? "<select data-user-role='" + escapeHtml(user.id) + "' aria-label='صلاحية الحساب'>" +
         ["user","admin","app_manager","content_manager","support","auditor"].map((role) =>
