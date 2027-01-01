@@ -8,7 +8,7 @@ language sql
 stable
 security definer
 set search_path = public
-as $$$
+as $$
   select coalesce((auth.jwt() -> 'app_metadata' ->> 'role') = 'admin', false);
 $$;
 
