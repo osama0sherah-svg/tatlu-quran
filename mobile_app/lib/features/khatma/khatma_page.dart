@@ -75,14 +75,18 @@ class _KhatmaPageState extends State<KhatmaPage> {
   Future<void> _openWird(KhatmaIndex index) async {
     final starts = index.startsFor(_division);
     final perDay = _perDay(starts.length);
-    if (_completed >= starts.length || _pending) return;
+    if (_completed >= starts.length) return;
     final range = index.rangeForDay(
       division: _division,
       dayIndex: _completed ~/ perDay,
       unitsPerDay: perDay,
     );
-    setState(() => _pending = true);
-    await _save();
+    // نحفظ حالة الورد قبل فتح المصحف؛ وإذا عاد المستخدم لاحقًا
+    // أو أُغلق التطبيق، يستطيع استكمال الورد نفسه دون فقد التقدم.
+    if (!_pending) {
+      setState(() => _pending = true);
+      await _save();
+    }
     if (!mounted) return;
     await Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
@@ -290,14 +294,16 @@ class _KhatmaPageState extends State<KhatmaPage> {
                   Text('صفحات الورد: ${range.startPage} – ${range.endPage}'),
                   const SizedBox(height: 12),
                   FilledButton.icon(
-                    onPressed: _pending ? null : () => _openWird(index),
+                    onPressed: () => _openWird(index),
                     icon: const Icon(Icons.menu_book_rounded),
-                    label: const Text('افتح الورد في المصحف'),
+                    label: Text(
+                      _pending ? 'متابعة قراءة الورد في المصحف' : 'افتح الورد في المصحف',
+                    ),
                   ),
                   if (_pending) ...[
                     const SizedBox(height: 8),
                     Text(
-                      'بعد الانتهاء من القراءة، اضغط «أتممت الورد اليومي».',
+                      'هذا الورد لم يُسجّل مكتملًا بعد. يمكنك العودة لقراءته، ثم تأكيد إتمامه.',
                       style: theme.textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
