@@ -202,6 +202,8 @@ class _MushafSvgPageState extends State<MushafSvgPage> {
                     ? AppColors.ivory
                     : Theme.of(context).colorScheme.surface,
                 child: InteractiveViewer(
+                  panEnabled: false,
+                  scaleEnabled: true,
                   transformationController: _transformationController,
                   minScale: 0.8,
                   maxScale: 4.0,
