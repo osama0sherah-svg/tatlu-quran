@@ -160,7 +160,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
   int _completedCount(List<AdhkarItem> items, _AdhkarSection section) {
     var completed = 0;
     for (var i = 0; i < items.length; i++) {
-      if (!items[i].isOpenCounter &&
+      if (items[i].hasRepeatTarget &&
           AdhkarProgressStore.get(section.name, i) >= items[i].repeatCount) {
         completed++;
       }
@@ -170,7 +170,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
   int _firstIncomplete(List<AdhkarItem> items) {
     for (var i = 0; i < items.length; i++) {
-      if (items[i].isOpenCounter || _count(i) < items[i].repeatCount) {
+      if (!items[i].hasRepeatTarget || _count(i) < items[i].repeatCount) {
         return i;
       }
     }
@@ -180,20 +180,20 @@ class _AdhkarPageState extends State<AdhkarPage> {
   Future<void> _increment(int index, AdhkarItem item) async {
     final section = _section;
     final sectionKey = section.name;
-    final next = item.isOpenCounter
+    final next = !item.hasRepeatTarget
         ? (_count(index) + 1).clamp(0, 2147483647).toInt()
         : (_count(index) + 1).clamp(0, item.repeatCount).toInt();
     if (next == _count(index)) return;
 
     var nextIndex = index;
     List<AdhkarItem>? sectionItems;
-    if (!item.isOpenCounter && next >= item.repeatCount) {
+    if (item.hasRepeatTarget && next >= item.repeatCount) {
       nextIndex = index + 1;
       final loaded = await _loading;
       sectionItems = _itemsForSection(loaded.collection, section);
       while (nextIndex < sectionItems.length) {
         final candidate = sectionItems[nextIndex];
-        if (candidate.isOpenCounter ||
+        if (!candidate.hasRepeatTarget ||
             AdhkarProgressStore.get(sectionKey, nextIndex) < candidate.repeatCount) {
           break;
         }
@@ -204,13 +204,13 @@ class _AdhkarPageState extends State<AdhkarPage> {
     await AdhkarProgressStore.set(sectionKey, index, next);
     if (!mounted || _section != section) return;
 
-    final completedSection = !item.isOpenCounter &&
+    final completedSection = item.hasRepeatTarget &&
         next >= item.repeatCount &&
         sectionItems != null &&
         nextIndex >= sectionItems.length &&
         sectionItems.asMap().entries.every((entry) {
           final candidate = entry.value;
-          if (candidate.isOpenCounter) return true;
+          if (!candidate.hasRepeatTarget) return true;
           final count = entry.key == index
               ? next
               : AdhkarProgressStore.get(sectionKey, entry.key);
@@ -235,7 +235,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
     setState(() {
       _progress['$sectionKey:$index'] = next;
-      if (!item.isOpenCounter && next >= item.repeatCount) {
+      if (item.hasRepeatTarget && next >= item.repeatCount) {
         _activeIndex = nextIndex;
       }
     });
@@ -247,7 +247,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
     var nextIndex = index + 1;
     while (nextIndex < items.length) {
       final candidate = items[nextIndex];
-      if (candidate.isOpenCounter ||
+      if (!candidate.hasRepeatTarget ||
           AdhkarProgressStore.get(section.name, nextIndex) <
               candidate.repeatCount) {
         break;
@@ -414,12 +414,12 @@ class _AdhkarPageState extends State<AdhkarPage> {
 
   Widget _buildSectionPage(_LoadedAdhkar loaded) {
     final items = _items(loaded.collection);
-    final fixedItems = items.where((item) => !item.isOpenCounter).toList();
+    final fixedItems = items.where((item) => item.hasRepeatTarget).toList();
     final completed = _completedCount(items, _section);
     final progress = fixedItems.isEmpty ? 0.0 : completed / fixedItems.length;
     final activeItem = _activeIndex < items.length ? items[_activeIndex] : null;
     final totalOpenCount = items.asMap().entries
-        .where((entry) => entry.value.isOpenCounter)
+        .where((entry) => !entry.value.hasRepeatTarget)
         .fold<int>(0, (sum, entry) => sum + _count(entry.key));
 
     return Scaffold(
@@ -454,7 +454,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
                     const SizedBox(height: 10),
                     LinearProgressIndicator(value: progress),
                   ],
-                  if (items.any((item) => item.isOpenCounter)) ...[
+                  if (items.any((item) => !item.hasRepeatTarget)) ...[
                     const SizedBox(height: 6),
                     Text('إجمالي مرات الذكر المسجلة: $totalOpenCount'),
                   ],
@@ -513,10 +513,10 @@ class _AdhkarPageState extends State<AdhkarPage> {
   }
 
   Widget _buildItem(AdhkarItem item, QuranRepository quran, int index, List<AdhkarItem> items) {
-    final count = item.isOpenCounter
+    final count = !item.hasRepeatTarget
         ? _count(index)
         : _count(index).clamp(0, item.repeatCount).toInt();
-    final done = !item.isOpenCounter && count >= item.repeatCount;
+    final done = item.hasRepeatTarget && count >= item.repeatCount;
     final text = item.resolveText(quran);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -543,7 +543,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
             Align(
               alignment: AlignmentDirectional.centerStart,
               child: Chip(
-                avatar: Icon(item.isOpenCounter ? Icons.touch_app_outlined : Icons.repeat, size: 18),
+                avatar: Icon(!item.hasRepeatTarget ? Icons.touch_app_outlined : Icons.repeat, size: 18),
                 label: Text(item.isOpenCounter ? 'عداد مفتوح' : !item.hasSpecifiedRepeatCount ? 'لا يوجد عدد محدد' : item.repeatCount == 1 ? 'يُقال مرة واحدة' : 'يُكرر ${item.repeatCount} مرة'),
               ),
             ),
@@ -565,7 +565,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
             ],
-            if (!item.isOpenCounter && item.repeatCount > 1) ...[
+            if (item.hasRepeatTarget && item.repeatCount > 1) ...[
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
@@ -574,7 +574,7 @@ class _AdhkarPageState extends State<AdhkarPage> {
             ],
             const SizedBox(height: 12),
             Text(
-              item.isOpenCounter || !item.hasSpecifiedRepeatCount
+              !item.hasRepeatTarget
                   ? 'المرات المسجلة: $count'
                   : 'المطلوب: ${item.repeatCount} • أتممت: $count',
               style: Theme.of(context).textTheme.bodyMedium,
