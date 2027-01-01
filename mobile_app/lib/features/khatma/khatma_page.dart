@@ -90,6 +90,8 @@ class _KhatmaPageState extends State<KhatmaPage> {
           initialPage: range.startPage,
           minPage: range.startPage,
           maxPage: range.endPage,
+          highlightSurah: range.start.surah,
+          highlightAyah: range.start.ayah,
         ),
       ),
     );
