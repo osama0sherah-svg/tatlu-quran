@@ -33,6 +33,8 @@ flutter:
     - assets/tafsir/
     - assets/audio/
     - assets/adhkar/
+    - assets/fonts/OFL.txt
+    - assets/fonts/Tajawal-OFL.txt
     - assets/mushaf/
     - assets/mushaf/pages/
     - assets/mushaf/prototype/
