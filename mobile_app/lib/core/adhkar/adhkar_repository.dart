@@ -25,6 +25,8 @@ class AdhkarItem {
   final bool hasSpecifiedRepeatCount;
   final bool isOpenCounter;
 
+  bool get hasRepeatTarget => !isOpenCounter && hasSpecifiedRepeatCount;
+
   bool get isQuran => quranRef != null && quranRef!.isNotEmpty;
 
   factory AdhkarItem.fromJson(Map<String, dynamic> json) {
