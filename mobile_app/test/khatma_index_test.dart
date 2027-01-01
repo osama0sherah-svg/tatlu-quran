@@ -36,6 +36,50 @@ void main() {
       expect(index.startsFor(KhatmaDivision.halfHizb), hasLength(120));
       expect(index.startsFor(KhatmaDivision.hizb), hasLength(60));
     });
+
+    test('all real Quran divisions cover consecutive units without gaps', () async {
+      final xml = await rootBundle.loadString('assets/quran/quran-data.xml');
+      final index = KhatmaIndex.fromXml(xml);
+      for (final division in KhatmaDivision.values) {
+        final starts = index.startsFor(division);
+        expect(starts.first.surah, 1);
+        expect(starts.first.ayah, 1);
+        for (var unit = 0; unit < starts.length; unit++) {
+          final range = index.rangeFromUnit(
+            division: division,
+            startIndex: unit,
+            unitsCount: 1,
+          );
+          expect(range.start.surah, starts[unit].surah);
+          expect(range.start.ayah, starts[unit].ayah);
+          expect(range.endPage, greaterThanOrEqualTo(range.startPage));
+          if (unit + 1 < starts.length) {
+            expect(range.endExclusive?.surah, starts[unit + 1].surah);
+            expect(range.endExclusive?.ayah, starts[unit + 1].ayah);
+          } else {
+            expect(range.endExclusive, isNull);
+            expect(range.endPage, 604);
+          }
+        }
+      }
+    });
+
+    test('three juz start at the first juz and stop at the fourth juz marker', () async {
+      final xml = await rootBundle.loadString('assets/quran/quran-data.xml');
+      final index = KhatmaIndex.fromXml(xml);
+      final range = index.rangeFromUnit(
+        division: KhatmaDivision.juz,
+        startIndex: 0,
+        unitsCount: 3,
+      );
+      expect(range.start.surah, index.juzStarts.first.surah);
+      expect(range.start.ayah, index.juzStarts.first.ayah);
+      expect(range.endExclusive?.surah, index.juzStarts[3].surah);
+      expect(range.endExclusive?.ayah, index.juzStarts[3].ayah);
+      expect(range.startPage, index.juzStarts.first.page);
+      expect(range.endPage, lessThanOrEqualTo(index.juzStarts[3].page));
+    });
+
     test('loads 604 page starts and 240 quarter starts', () {
       final index = KhatmaIndex.fromXml(fixture());
       expect(index.pageStarts, hasLength(604));
