@@ -278,9 +278,11 @@ class SavedStore {
       );
     }).toList();
     _saveNotes();
-    final updated = notes.value.where((n) => n.id == id).firstOrNull;
-    if (updated != null) {
-      _recordChange('note', '$id', 'upsert', updated.toJson());
+    for (final updated in notes.value) {
+      if (updated.id == id) {
+        _recordChange('note', '$id', 'upsert', updated.toJson());
+        break;
+      }
     }
   }
 
@@ -363,6 +365,7 @@ class SavedStore {
           if (page != null && page >= 1 && page <= 604) {
             mergedBookmarks.add(page);
           }
+          break;
         case 'favorite':
           try {
             final ayah = SavedAyah.fromJson(change.payload);
@@ -370,6 +373,7 @@ class SavedStore {
           } catch (_) {
             // Ignore malformed remote records without discarding other items.
           }
+          break;
         case 'note':
           try {
             final note = AyahNote.fromJson(change.payload);
@@ -377,6 +381,7 @@ class SavedStore {
           } catch (_) {
             // Ignore malformed remote records without discarding other items.
           }
+          break;
       }
     }
 
