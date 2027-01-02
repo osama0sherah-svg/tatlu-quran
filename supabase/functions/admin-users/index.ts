@@ -85,12 +85,20 @@ Deno.serve(async (req) => {
         .order("created_at", { ascending: false })
         .range(from, from + 99);
       if (error) throw error;
-      const users = (profiles || []).map((profile) => ({
-        id: profile.id,
-        display_name: profile.display_name ?? "",
-        created_at: profile.created_at,
-        profile_only: true,
-      }));
+      const users = (profiles || []).map((profile) => {
+        const displayName = String(profile.display_name ?? "").trim();
+        // A display name is user-editable; never let an email-shaped value
+        // become a side channel for exposing Auth email addresses to support.
+        const safeDisplayName = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(displayName)
+          ? "مستخدم تَتْلُو"
+          : displayName;
+        return {
+          id: profile.id,
+          display_name: safeDisplayName,
+          created_at: profile.created_at,
+          profile_only: true,
+        };
+      });
       return respond({ users, page, has_more: users.length === 100 });
     }
 
