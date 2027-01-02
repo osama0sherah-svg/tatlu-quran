@@ -18,7 +18,7 @@ void main() {
       metadata = await rootBundle.loadString(QuranRepository.metadataAssetPath);
     });
 
-    int? openedPage;
+    SearchSelection? openedSelection;
 
     await tester.pumpWidget(
       MaterialApp(
@@ -27,8 +27,8 @@ void main() {
             builder: (context) => Center(
               child: ElevatedButton(
                 onPressed: () async {
-                  openedPage = await Navigator.of(context).push<int>(
-                    MaterialPageRoute<int>(
+                  openedSelection = await Navigator.of(context).push<SearchSelection>(
+                    MaterialPageRoute<SearchSelection>(
                       builder: (_) => SearchPage(
                         ayahLoader: () async => ayahs,
                         metadataLoader: () async => metadata,
@@ -74,6 +74,8 @@ void main() {
     await tester.tap(find.byType(ListTile).first);
     await tester.pump();
 
-    expect(openedPage, expectedPage);
+    expect(openedSelection?.page, expectedPage);
+    expect(openedSelection?.surah, isNotNull);
+    expect(openedSelection?.ayah, isNotNull);
   });
 }
