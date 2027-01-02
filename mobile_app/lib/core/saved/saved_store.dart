@@ -100,12 +100,58 @@ class AyahNote {
   }
 }
 
+class SavedItemChange {
+  const SavedItemChange({
+    required this.itemType,
+    required this.itemKey,
+    required this.operation,
+    required this.payload,
+    required this.changedAt,
+  });
+
+  final String itemType;
+  final String itemKey;
+  final String operation;
+  final Map<String, dynamic> payload;
+  final DateTime changedAt;
+
+  String get key => '$itemType:$itemKey';
+
+  Map<String, dynamic> toJson() => {
+        'itemType': itemType,
+        'itemKey': itemKey,
+        'operation': operation,
+        'payload': payload,
+        'changedAt': changedAt.toUtc().toIso8601String(),
+      };
+
+  factory SavedItemChange.fromJson(Map<String, dynamic> json) {
+    final type = json['itemType'] as String;
+    final operation = json['operation'] as String;
+    final payload = json['payload'];
+    if (!const {'bookmark', 'favorite', 'note'}.contains(type) ||
+        !const {'upsert', 'delete'}.contains(operation) ||
+        payload is! Map) {
+      throw const FormatException('سجل مزامنة غير صالح');
+    }
+    return SavedItemChange(
+      itemType: type,
+      itemKey: json['itemKey'] as String,
+      operation: operation,
+      payload: Map<String, dynamic>.from(payload),
+      changedAt: DateTime.parse(json['changedAt'] as String),
+    );
+  }
+}
+
 class SavedStore {
   SavedStore._();
 
   static const String _favoritesKey = 'saved_favorites_v1';
   static const String _bookmarksKey = 'saved_bookmarks_v1';
   static const String _notesKey = 'saved_notes_v1';
+  static const String _syncChangesKey = 'saved_item_changes_v1';
+  static final Map<String, SavedItemChange> _syncChanges = {};
 
   static final ValueNotifier<List<SavedAyah>> favorites =
       ValueNotifier<List<SavedAyah>>(<SavedAyah>[]);
@@ -127,6 +173,12 @@ class SavedStore {
       LocalStore.getString(_notesKey),
       AyahNote.fromJson,
     );
+    _syncChanges
+      ..clear()
+      ..addEntries(_decodeList<SavedItemChange>(
+        LocalStore.getString(_syncChangesKey),
+        SavedItemChange.fromJson,
+      ).map((change) => MapEntry(change.key, change)));
   }
 
   static bool isFavorite(int surah, int number) {
@@ -140,6 +192,7 @@ class SavedStore {
     }
     favorites.value = [...favorites.value, ayah];
     _saveFavorites();
+    _recordChange('favorite', '${ayah.surah}:${ayah.number}', 'upsert', ayah.toJson());
   }
 
   static void removeFavorite(int surah, int number) {
@@ -147,6 +200,7 @@ class SavedStore {
         .where((a) => !(a.surah == surah && a.number == number))
         .toList();
     _saveFavorites();
+    _recordChange('favorite', '$surah:$number', 'delete', const {});
   }
 
   static void addBookmark(int page) {
@@ -154,11 +208,13 @@ class SavedStore {
     final updated = <int>[...bookmarks.value, page]..sort();
     bookmarks.value = updated;
     _saveBookmarks();
+    _recordChange('bookmark', '$page', 'upsert', {'page': page});
   }
 
   static void removeBookmark(int page) {
     bookmarks.value = bookmarks.value.where((p) => p != page).toList();
     _saveBookmarks();
+    _recordChange('bookmark', '$page', 'delete', const {});
   }
 
   /// ملاحظة عامة، أو ملاحظة مرتبطة بآية إذا مُرّر surah و number.
@@ -184,6 +240,7 @@ class SavedStore {
     );
     notes.value = [note, ...notes.value];
     _saveNotes();
+    _recordChange('note', '${note.id}', 'upsert', note.toJson());
   }
 
   /// اختصار لإضافة ملاحظة مرتبطة بآية محددة.
@@ -221,11 +278,140 @@ class SavedStore {
       );
     }).toList();
     _saveNotes();
+    final updated = notes.value.where((n) => n.id == id).firstOrNull;
+    if (updated != null) {
+      _recordChange('note', '$id', 'upsert', updated.toJson());
+    }
   }
 
   static void removeNote(int id) {
     notes.value = notes.value.where((n) => n.id != id).toList();
     _saveNotes();
+    _recordChange('note', '$id', 'delete', const {});
+  }
+
+  /// Returns the locally persisted latest operation for each saved item.
+  static List<SavedItemChange> get syncChanges =>
+      List.unmodifiable(_syncChanges.values);
+
+  /// Migrates pre-ledger local records as old baseline additions. The epoch
+  /// timestamp ensures a real, newer cloud tombstone always wins over stale data.
+  static void ensureInitialSyncChanges() {
+    final baseline = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    for (final page in bookmarks.value) {
+      final key = 'bookmark:$page';
+      _syncChanges.putIfAbsent(
+        key,
+        () => SavedItemChange(
+          itemType: 'bookmark',
+          itemKey: '$page',
+          operation: 'upsert',
+          payload: {'page': page},
+          changedAt: baseline,
+        ),
+      );
+    }
+    for (final ayah in favorites.value) {
+      final itemKey = '${ayah.surah}:${ayah.number}';
+      _syncChanges.putIfAbsent(
+        'favorite:$itemKey',
+        () => SavedItemChange(
+          itemType: 'favorite',
+          itemKey: itemKey,
+          operation: 'upsert',
+          payload: ayah.toJson(),
+          changedAt: baseline,
+        ),
+      );
+    }
+    for (final note in notes.value) {
+      _syncChanges.putIfAbsent(
+        'note:${note.id}',
+        () => SavedItemChange(
+          itemType: 'note',
+          itemKey: '${note.id}',
+          operation: 'upsert',
+          payload: note.toJson(),
+          changedAt: note.updatedAt.toUtc(),
+        ),
+      );
+    }
+    _saveSyncChanges();
+  }
+
+  /// Merges per-item operations. On equal timestamps, deletion wins safely.
+  static void mergeSyncChanges(Iterable<SavedItemChange> remoteChanges) {
+    for (final remote in remoteChanges) {
+      final local = _syncChanges[remote.key];
+      if (local == null ||
+          remote.changedAt.isAfter(local.changedAt) ||
+          (remote.changedAt.isAtSameMomentAs(local.changedAt) &&
+              remote.operation == 'delete' &&
+              local.operation != 'delete')) {
+        _syncChanges[remote.key] = remote;
+      }
+    }
+
+    final mergedBookmarks = <int>{};
+    final mergedFavorites = <String, SavedAyah>{};
+    final mergedNotes = <int, AyahNote>{};
+    for (final change in _syncChanges.values) {
+      if (change.operation == 'delete') continue;
+      switch (change.itemType) {
+        case 'bookmark':
+          final page = (change.payload['page'] as num?)?.toInt();
+          if (page != null && page >= 1 && page <= 604) {
+            mergedBookmarks.add(page);
+          }
+        case 'favorite':
+          try {
+            final ayah = SavedAyah.fromJson(change.payload);
+            mergedFavorites['${ayah.surah}:${ayah.number}'] = ayah;
+          } catch (_) {
+            // Ignore malformed remote records without discarding other items.
+          }
+        case 'note':
+          try {
+            final note = AyahNote.fromJson(change.payload);
+            mergedNotes[note.id] = note;
+          } catch (_) {
+            // Ignore malformed remote records without discarding other items.
+          }
+      }
+    }
+
+    bookmarks.value = mergedBookmarks.toList()..sort();
+    favorites.value = mergedFavorites.values.toList();
+    notes.value = mergedNotes.values.toList()
+      ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+    _saveBookmarks();
+    _saveFavorites();
+    _saveNotes();
+    _saveSyncChanges();
+  }
+
+  static void _recordChange(
+    String type,
+    String key,
+    String operation,
+    Map<String, dynamic> payload,
+  ) {
+    final change = SavedItemChange(
+      itemType: type,
+      itemKey: key,
+      operation: operation,
+      payload: payload,
+      changedAt: DateTime.now().toUtc(),
+    );
+    _syncChanges[change.key] = change;
+    _saveSyncChanges();
+  }
+
+  static void _saveSyncChanges() {
+    LocalStore.setString(
+      _syncChangesKey,
+      jsonEncode(_syncChanges.values.map((change) => change.toJson()).toList()),
+    );
   }
 
   /// يدمج بيانات الحساب السحابية مع البيانات المحلية دون حذف عناصر أي جهاز.
