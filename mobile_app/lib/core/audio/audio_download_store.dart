@@ -38,14 +38,32 @@ class DownloadedSurah {
       };
 
   factory DownloadedSurah.fromJson(Map<String, dynamic> json) {
+    final reciterId = json['reciterId'];
+    final reciterName = json['reciterName'];
+    final surah = json['surah'];
+    final surahName = json['surahName'];
+    final path = json['path'];
+    final downloadedAt = json['downloadedAt'];
+    final bytes = json['bytes'] ?? 0;
+
+    if (reciterId is! String || reciterId.trim().isEmpty ||
+        reciterName is! String || reciterName.trim().isEmpty ||
+        surah is! int || surah < 1 || surah > 114 ||
+        surahName is! String || surahName.trim().isEmpty ||
+        path is! String || path.trim().isEmpty ||
+        downloadedAt is! String ||
+        bytes is! int || bytes < 0) {
+      throw const FormatException('Invalid downloaded-surah record.');
+    }
+
     return DownloadedSurah(
-      reciterId: json['reciterId'] as String,
-      reciterName: json['reciterName'] as String,
-      surah: json['surah'] as int,
-      surahName: json['surahName'] as String,
-      path: json['path'] as String,
-      downloadedAt: DateTime.parse(json['downloadedAt'] as String),
-      bytes: json['bytes'] as int? ?? 0,
+      reciterId: reciterId,
+      reciterName: reciterName,
+      surah: surah,
+      surahName: surahName,
+      path: path,
+      downloadedAt: DateTime.parse(downloadedAt),
+      bytes: bytes,
     );
   }
 }
