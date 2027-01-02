@@ -14,6 +14,7 @@ create index if not exists saved_item_changes_user_changed_idx
 on public.saved_item_changes(user_id, changed_at desc);
 
 alter table public.saved_item_changes enable row level security;
+grant select, insert, update, delete on table public.saved_item_changes to authenticated;
 
 drop policy if exists "owner manages saved item changes" on public.saved_item_changes;
 create policy "owner manages saved item changes"
@@ -24,8 +25,7 @@ with check (user_id = auth.uid());
 comment on table public.saved_item_changes is
 'Durable per-item change ledger. Delete operations are retained as tombstones so stale offline devices cannot resurrect removed saved items.';
 
-
--- Reject stale concurrent writes and make deletion win timestamp ties.
+-- Serialize concurrent writes to the same user/item before comparing versions.
 create or replace function public.guard_saved_item_change_order()
 returns trigger
 language plpgsql
@@ -34,6 +34,13 @@ as $$
 declare
   existing public.saved_item_changes%rowtype;
 begin
+  perform pg_advisory_xact_lock(
+    hashtextextended(
+      new.user_id::text || ':' || new.item_type || ':' || new.item_key,
+      0
+    )
+  );
+
   select * into existing
   from public.saved_item_changes
   where user_id = new.user_id
