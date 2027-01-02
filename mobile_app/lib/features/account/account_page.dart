@@ -17,6 +17,7 @@ class _AccountPageState extends State<AccountPage> {
   bool _creatingAccount = false;
   bool _busy = false;
   bool _syncing = false;
+  bool _deletingAccount = false;
   String? _message;
   bool _error = false;
 
@@ -113,6 +114,52 @@ class _AccountPageState extends State<AccountPage> {
     });
   }
 
+  Future<void> _deleteAccount() async {
+    if (_deletingAccount || _syncing) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف الحساب نهائيًا؟'),
+        content: const Text(
+          'سيُحذف حسابك وبياناتك المرتبطة به من السحابة، مثل العلامات والمفضلة والملاحظات وتقدم القراءة. البيانات المحفوظة محليًا على هذا الجهاز لن تُحذف تلقائيًا.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('حذف الحساب'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() {
+      _deletingAccount = true;
+      _message = null;
+    });
+    try {
+      await Supabase.instance.client.functions.invoke('delete-account');
+      await Supabase.instance.client.auth.signOut();
+      if (!mounted) return;
+      setState(() {
+        _message = 'تم إرسال طلب حذف الحساب وتنفيذه. بياناتك المحلية على هذا الجهاز ما زالت محفوظة.';
+        _error = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _message = 'تعذر حذف الحساب. لم نتمكن من تأكيد الحذف؛ حاول لاحقًا.';
+        _error = true;
+      });
+    } finally {
+      if (mounted) setState(() => _deletingAccount = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -205,6 +252,21 @@ class _AccountPageState extends State<AccountPage> {
           onPressed: _signOut,
           icon: const Icon(Icons.logout),
           label: const Text('تسجيل الخروج'),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton.icon(
+          onPressed: _deletingAccount || _syncing ? null : _deleteAccount,
+          icon: _deletingAccount
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : const Icon(Icons.delete_forever_outlined),
+          label: const Text('حذف الحساب والبيانات السحابية'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Theme.of(context).colorScheme.error,
+          ),
         ),
       ],
     );
