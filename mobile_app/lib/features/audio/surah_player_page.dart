@@ -107,6 +107,13 @@ class _SurahPlayerPageState extends State<SurahPlayerPage> {
         artist: reciter.name,
       );
       final localFile = await AudioDownloadStore.fileFor(reciter.id, _surah);
+      if (widget.initialReciter != null && localFile == null) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'ملف التلاوة المحمّل غير موجود. حدّث قائمة التنزيلات ثم حاول مرة أخرى.';
+        });
+        return;
+      }
       await _player.setAudioSource(
         localFile != null
             ? AudioSource.file(localFile.path, tag: mediaItem)
