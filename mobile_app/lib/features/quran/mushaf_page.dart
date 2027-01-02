@@ -97,12 +97,12 @@ class _MushafPageState extends State<MushafPage> {
     unawaited(LastReadingStore.saveFontSize(_fontSize));
   }
 
-  void _goToPage(int page) {
+  void _goToPage(int page, {bool preserveHighlight = false}) {
     final safePage = page.clamp(_minPage, _maxPage).toInt();
     _controller.jumpToPage(safePage - _minPage);
     setState(() {
       _currentPage = safePage;
-      if (safePage != _currentPage || safePage != widget.initialPage) {
+      if (!preserveHighlight) {
         _highlightSurah = null;
         _highlightAyah = null;
       }
@@ -119,7 +119,7 @@ class _MushafPageState extends State<MushafPage> {
         _highlightSurah = selection.surah;
         _highlightAyah = selection.ayah;
       });
-      _goToPage(selection.page);
+      _goToPage(selection.page, preserveHighlight: true);
     }
   }
 
@@ -343,7 +343,13 @@ class _MushafPageState extends State<MushafPage> {
             itemCount: _maxPage - _minPage + 1,
             onPageChanged: (index) {
               final page = index + _minPage;
-              setState(() => _currentPage = page);
+              setState(() {
+                _currentPage = page;
+                if (page != widget.initialPage) {
+                  _highlightSurah = null;
+                  _highlightAyah = null;
+                }
+              });
               unawaited(LastReadingStore.savePage(page));
             },
             itemBuilder: (context, index) => _buildPage(index + _minPage, isDark),
