@@ -78,50 +78,74 @@ begin
 
   delete from public.bookmarks where user_id = current_user_id;
   insert into public.bookmarks(user_id, page)
-  select current_user_id, (payload->>'page')::integer
-  from public.saved_item_changes
-  where user_id = current_user_id
-    and item_type = 'bookmark'
-    and operation = 'upsert'
-    and (payload->>'page') ~ '^[0-9]+$'
-    and (payload->>'page')::integer between 1 and 604;
+  select current_user_id, safe_page
+  from (
+    select case
+      when payload->>'page' ~ '^[0-9]+$' then (payload->>'page')::integer
+      else null
+    end as safe_page
+    from public.saved_item_changes
+    where user_id = current_user_id
+      and item_type = 'bookmark'
+      and operation = 'upsert'
+  ) valid_pages
+  where safe_page between 1 and 604;
   get diagnostics bookmark_count = row_count;
 
   delete from public.favorites where user_id = current_user_id;
   insert into public.favorites(user_id, surah, ayah, page, surah_name, text)
-  select current_user_id,
-         (payload->>'surah')::integer,
-         (payload->>'number')::integer,
-         (payload->>'page')::integer,
-         coalesce(payload->>'surahName', ''),
-         coalesce(payload->>'text', '')
-  from public.saved_item_changes
-  where user_id = current_user_id
-    and item_type = 'favorite'
-    and operation = 'upsert'
-    and (payload->>'surah') ~ '^[0-9]+$'
-    and (payload->>'number') ~ '^[0-9]+$'
-    and (payload->>'page') ~ '^[0-9]+$'
-    and (payload->>'surah')::integer between 1 and 114
-    and (payload->>'number')::integer > 0
-    and (payload->>'page')::integer between 1 and 604;
+  select current_user_id, safe_surah, safe_ayah, safe_page,
+         coalesce(surah_name, ''), coalesce(ayah_text, '')
+  from (
+    select
+      case when payload->>'surah' ~ '^[0-9]+$'
+        then (payload->>'surah')::integer else null end as safe_surah,
+      case when payload->>'number' ~ '^[0-9]+$'
+        then (payload->>'number')::integer else null end as safe_ayah,
+      case when payload->>'page' ~ '^[0-9]+$'
+        then (payload->>'page')::integer else null end as safe_page,
+      payload->>'surahName' as surah_name,
+      payload->>'text' as ayah_text
+    from public.saved_item_changes
+    where user_id = current_user_id
+      and item_type = 'favorite'
+      and operation = 'upsert'
+  ) valid_favorites
+  where safe_surah between 1 and 114
+    and safe_ayah > 0
+    and safe_page between 1 and 604;
   get diagnostics favorite_count = row_count;
 
   delete from public.notes where user_id = current_user_id;
   insert into public.notes(user_id, local_id, surah, ayah, title, body, updated_at)
   select current_user_id,
-         payload->>'id',
-         nullif(payload->>'surah', '')::integer,
-         nullif(payload->>'number', '')::integer,
-         coalesce(payload->>'title', ''),
-         coalesce(payload->>'body', ''),
-         coalesce(nullif(payload->>'updatedAt', '')::timestamptz, changed_at)
-  from public.saved_item_changes
-  where user_id = current_user_id
-    and item_type = 'note'
-    and operation = 'upsert'
-    and payload ? 'id'
-    and payload ? 'body';
+         local_id,
+         safe_surah,
+         safe_ayah,
+         coalesce(title, ''),
+         body,
+         changed_at
+  from (
+    select
+      payload->>'id' as local_id,
+      case when payload->>'surah' ~ '^[0-9]+$'
+        then (payload->>'surah')::integer else null end as safe_surah,
+      case when payload->>'number' ~ '^[0-9]+$'
+        then (payload->>'number')::integer else null end as safe_ayah,
+      payload->>'title' as title,
+      payload->>'body' as body,
+      changed_at
+    from public.saved_item_changes
+    where user_id = current_user_id
+      and item_type = 'note'
+      and operation = 'upsert'
+  ) valid_notes
+  where local_id ~ '^[0-9]+$'
+    and body is not null
+    and (
+      (safe_surah is null and safe_ayah is null)
+      or (safe_surah between 1 and 114 and safe_ayah > 0)
+    );
   get diagnostics note_count = row_count;
 
   return jsonb_build_object(
