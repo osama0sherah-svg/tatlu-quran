@@ -44,7 +44,7 @@ class DownloadedSurah {
     final surahName = json['surahName'];
     final path = json['path'];
     final downloadedAt = json['downloadedAt'];
-    final bytes = json['bytes'] ?? 0;
+    final bytes = json['bytes'];
 
     if (reciterId is! String || reciterId.trim().isEmpty ||
         reciterName is! String || reciterName.trim().isEmpty ||
