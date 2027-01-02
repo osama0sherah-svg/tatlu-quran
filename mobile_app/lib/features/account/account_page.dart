@@ -143,10 +143,10 @@ class _AccountPageState extends State<AccountPage> {
     });
     try {
       await Supabase.instance.client.functions.invoke('delete-account');
-      await Supabase.instance.client.auth.signOut();
+      await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
       if (!mounted) return;
       setState(() {
-        _message = 'تم إرسال طلب حذف الحساب وتنفيذه. بياناتك المحلية على هذا الجهاز ما زالت محفوظة.';
+        _message = 'تم حذف الحساب السحابي وتسجيل الخروج. بياناتك المحلية على هذا الجهاز ما زالت محفوظة.';
         _error = false;
       });
     } catch (_) {
