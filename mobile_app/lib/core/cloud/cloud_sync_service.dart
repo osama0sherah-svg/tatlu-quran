@@ -89,9 +89,15 @@ class CloudSyncService {
         changedAt: baseline,
       ));
     }
+    // A ledger entry is authoritative for this note, including a tombstone.
+    // Never let a stale compatibility-table row resurrect a deleted note.
+    final ledgerNoteKeys = remoteLedgerRows
+        .where((row) => row['item_type'] == 'note')
+        .map((row) => row['item_key'].toString())
+        .toSet();
     for (final row in remoteNotes) {
       final localId = int.tryParse(row['local_id']?.toString() ?? '');
-      if (localId == null) continue;
+      if (localId == null || ledgerNoteKeys.contains('$localId')) continue;
       final updatedAt = DateTime.tryParse(row['updated_at']?.toString() ?? '') ??
           baseline;
       final note = AyahNote(
