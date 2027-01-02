@@ -38,6 +38,7 @@ class NotesPage extends StatelessWidget {
             initialPage: ayah.page,
             highlightSurah: ayah.surah,
             highlightAyah: ayah.number,
+            rememberReadingPosition: false,
           ),
         ),
       );
