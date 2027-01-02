@@ -13,13 +13,14 @@ import 'mushaf_svg_page.dart';
 import '../search/search_page.dart';
 
 class MushafPage extends StatefulWidget {
-  const MushafPage({super.key, this.initialPage, this.minPage = 1, this.maxPage = totalPages, this.highlightSurah, this.highlightAyah});
+  const MushafPage({super.key, this.initialPage, this.minPage = 1, this.maxPage = totalPages, this.highlightSurah, this.highlightAyah, this.rememberReadingPosition = true});
 
   final int? initialPage;
   final int minPage;
   final int maxPage;
   final int? highlightSurah;
   final int? highlightAyah;
+  final bool rememberReadingPosition;
   static const int totalPages = 604;
   @override
   State<MushafPage> createState() => _MushafPageState();
@@ -56,7 +57,9 @@ class _MushafPageState extends State<MushafPage> {
         ? _currentPage
         : null;
     _controller = PageController(initialPage: _currentPage - _minPage);
-    unawaited(LastReadingStore.savePage(_currentPage));
+    if (widget.rememberReadingPosition) {
+      unawaited(LastReadingStore.savePage(_currentPage));
+    }
     _loading = _load();
   }
 
@@ -114,7 +117,9 @@ class _MushafPageState extends State<MushafPage> {
         _highlightPage = null;
       }
     });
-    unawaited(LastReadingStore.savePage(safePage));
+    if (widget.rememberReadingPosition) {
+      unawaited(LastReadingStore.savePage(safePage));
+    }
   }
 
   Future<void> _openSearch() async {
@@ -361,7 +366,9 @@ class _MushafPageState extends State<MushafPage> {
                   _highlightPage = null;
                 }
               });
-              unawaited(LastReadingStore.savePage(page));
+              if (widget.rememberReadingPosition) {
+                unawaited(LastReadingStore.savePage(page));
+              }
             },
             itemBuilder: (context, index) => _buildPage(index + _minPage, isDark),
           ),
