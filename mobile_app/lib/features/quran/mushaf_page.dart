@@ -46,7 +46,7 @@ class _MushafPageState extends State<MushafPage> {
     _currentPage = (widget.initialPage ?? LastReadingStore.page)
         .clamp(_minPage, _maxPage)
         .toInt();
-    _fontSize = LastReadingStore.fontSize.clamp(16, 32).toDouble();
+    _fontSize = LastReadingStore.fontSize.clamp(16, 34).toDouble();
     _controller = PageController(initialPage: _currentPage - _minPage);
     unawaited(LastReadingStore.savePage(_currentPage));
     _loading = _load();
@@ -89,7 +89,7 @@ class _MushafPageState extends State<MushafPage> {
   }
 
   void _changeFont(double delta) {
-    setState(() => _fontSize = (_fontSize + delta).clamp(16, 32).toDouble());
+    setState(() => _fontSize = (_fontSize + delta).clamp(16, 34).toDouble());
     unawaited(LastReadingStore.saveFontSize(_fontSize));
   }
 
