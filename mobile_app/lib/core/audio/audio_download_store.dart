@@ -220,6 +220,11 @@ class AudioDownloadStore {
     var downloadedBytes = 0;
 
     try {
+      // إزالة بقايا تنزيل سابق انقطع قبل اكتماله.
+      if (await temporaryFile.exists()) {
+        await temporaryFile.delete();
+      }
+
       final request = http.Request('GET', uri);
       request.headers['Accept'] = 'audio/mpeg,audio/*;q=0.9,*/*;q=0.1';
       final response = await client.send(request).timeout(
@@ -252,9 +257,18 @@ class AudioDownloadStore {
 
       await temporaryFile.rename(file.path);
     } catch (_) {
-      await sink?.close();
-      if (await temporaryFile.exists()) {
-        await temporaryFile.delete();
+      // لا نسمح لفشل إغلاق/حذف الملف المؤقت بإخفاء خطأ التنزيل الأصلي.
+      try {
+        await sink?.close();
+      } catch (_) {
+        // نتبع بمحاولة حذف الملف المؤقت.
+      }
+      try {
+        if (await temporaryFile.exists()) {
+          await temporaryFile.delete();
+        }
+      } catch (_) {
+        // ستتم إزالة أي بقايا في محاولة التنزيل التالية.
       }
       rethrow;
     } finally {
