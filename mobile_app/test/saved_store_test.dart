@@ -90,4 +90,69 @@ void main() {
     SavedStore.addBookmark(604);
     expect(SavedStore.bookmarks.value, [12, 604]);
   });
+  test('saved-item deletions persist as sync tombstones', () async {
+    SavedStore.bookmarks.value = [];
+    SavedStore.addBookmark(503);
+    SavedStore.removeBookmark(503);
+
+    var change = SavedStore.syncChanges
+        .singleWhere((item) => item.key == 'bookmark:503');
+    expect(change.operation, 'delete');
+
+    await SavedStore.load();
+    change = SavedStore.syncChanges
+        .singleWhere((item) => item.key == 'bookmark:503');
+    expect(change.operation, 'delete');
+    expect(SavedStore.bookmarks.value, isNot(contains(503)));
+  });
+
+  test('a newer remote tombstone defeats a stale local bookmark', () {
+    SavedStore.bookmarks.value = [];
+    SavedStore.addBookmark(502);
+    final deletion = SavedItemChange(
+      itemType: 'bookmark',
+      itemKey: '502',
+      operation: 'delete',
+      payload: const {},
+      changedAt: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+    );
+
+    SavedStore.mergeSyncChanges([deletion]);
+
+    expect(SavedStore.bookmarks.value, isNot(contains(502)));
+    expect(
+      SavedStore.syncChanges
+          .singleWhere((item) => item.key == 'bookmark:502')
+          .operation,
+      'delete',
+    );
+  });
+
+  test('a later explicit re-add supersedes an earlier tombstone', () {
+    final deletion = SavedItemChange(
+      itemType: 'bookmark',
+      itemKey: '501',
+      operation: 'delete',
+      payload: const {},
+      changedAt: DateTime.now().toUtc(),
+    );
+    final reAdd = SavedItemChange(
+      itemType: 'bookmark',
+      itemKey: '501',
+      operation: 'upsert',
+      payload: const {'page': 501},
+      changedAt: DateTime.now().toUtc().add(const Duration(minutes: 1)),
+    );
+
+    SavedStore.mergeSyncChanges([deletion, reAdd]);
+
+    expect(SavedStore.bookmarks.value, contains(501));
+    expect(
+      SavedStore.syncChanges
+          .singleWhere((item) => item.key == 'bookmark:501')
+          .operation,
+      'upsert',
+    );
+  });
+
 }
