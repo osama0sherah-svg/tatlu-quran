@@ -131,55 +131,26 @@ class CloudSyncService {
           );
     }
 
-    // Keep the existing tables as active-item materialized views for older
-    // app versions and the admin dashboard. The ledger remains authoritative.
-    await client.from('bookmarks').delete().eq('user_id', userId);
-    final bookmarkRows = SavedStore.bookmarks.value
-        .map((page) => {'user_id': userId, 'page': page})
-        .toList();
-    if (bookmarkRows.isNotEmpty) {
-      await client.from('bookmarks').upsert(
-            bookmarkRows,
-            onConflict: 'user_id,page',
-          );
-    }
+    // Re-read the canonical ledger after upsert. A database trigger rejects
+    // stale concurrent writes; applying this canonical snapshot locally keeps
+    // the device aligned with the winner before refreshing compatibility rows.
+    final canonicalRows = await client
+        .from('saved_item_changes')
+        .select('item_type,item_key,operation,payload,changed_at')
+        .eq('user_id', userId);
+    SavedStore.mergeSyncChanges([
+      for (final row in canonicalRows)
+        SavedItemChange(
+          itemType: row['item_type'] as String,
+          itemKey: row['item_key'] as String,
+          operation: row['operation'] as String,
+          payload: Map<String, dynamic>.from(row['payload'] as Map),
+          changedAt: DateTime.parse(row['changed_at'].toString()).toUtc(),
+        ),
+    ]);
 
-    await client.from('favorites').delete().eq('user_id', userId);
-    final favoriteRows = SavedStore.favorites.value
-        .map((ayah) => {
-              'user_id': userId,
-              'surah': ayah.surah,
-              'ayah': ayah.number,
-              'page': ayah.page,
-              'surah_name': ayah.surahName,
-              'text': ayah.text,
-            })
-        .toList();
-    if (favoriteRows.isNotEmpty) {
-      await client.from('favorites').upsert(
-            favoriteRows,
-            onConflict: 'user_id,surah,ayah',
-          );
-    }
-
-    await client.from('notes').delete().eq('user_id', userId);
-    final noteRows = SavedStore.notes.value
-        .map((note) => {
-              'user_id': userId,
-              'local_id': note.id.toString(),
-              'surah': note.surah,
-              'ayah': note.number,
-              'title': note.title,
-              'body': note.body,
-              'updated_at': note.updatedAt.toUtc().toIso8601String(),
-            })
-        .toList();
-    if (noteRows.isNotEmpty) {
-      await client.from('notes').upsert(
-            noteRows,
-            onConflict: 'user_id,local_id',
-          );
-    }
+    // The SQL function refreshes legacy tables transactionally from the ledger.
+    await client.rpc('refresh_saved_item_materialized_state');
 
     final remoteProgress = await client
         .from('reading_progress')
