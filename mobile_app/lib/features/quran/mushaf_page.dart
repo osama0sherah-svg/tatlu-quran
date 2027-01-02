@@ -36,6 +36,8 @@ class _MushafPageState extends State<MushafPage> {
   Map<int, String> _surahNames = {};
   int _currentPage = 1;
   double _fontSize = 21;
+  int? _highlightSurah;
+  int? _highlightAyah;
 
   int get _minPage => widget.minPage.clamp(1, _maxPage).toInt();
   int get _maxPage => widget.maxPage.clamp(1, MushafPage.totalPages).toInt();
@@ -47,6 +49,8 @@ class _MushafPageState extends State<MushafPage> {
         .clamp(_minPage, _maxPage)
         .toInt();
     _fontSize = LastReadingStore.fontSize.clamp(16, 34).toDouble();
+    _highlightSurah = widget.highlightSurah;
+    _highlightAyah = widget.highlightAyah;
     _controller = PageController(initialPage: _currentPage - _minPage);
     unawaited(LastReadingStore.savePage(_currentPage));
     _loading = _load();
@@ -96,15 +100,27 @@ class _MushafPageState extends State<MushafPage> {
   void _goToPage(int page) {
     final safePage = page.clamp(_minPage, _maxPage).toInt();
     _controller.jumpToPage(safePage - _minPage);
-    setState(() => _currentPage = safePage);
+    setState(() {
+      _currentPage = safePage;
+      if (safePage != _currentPage || safePage != widget.initialPage) {
+        _highlightSurah = null;
+        _highlightAyah = null;
+      }
+    });
     unawaited(LastReadingStore.savePage(safePage));
   }
 
   Future<void> _openSearch() async {
-    final page = await Navigator.of(context).push<int>(
-      MaterialPageRoute<int>(builder: (_) => const SearchPage()),
+    final selection = await Navigator.of(context).push<SearchSelection>(
+      MaterialPageRoute<SearchSelection>(builder: (_) => const SearchPage()),
     );
-    if (page != null && mounted) _goToPage(page);
+    if (selection != null && mounted) {
+      setState(() {
+        _highlightSurah = selection.surah;
+        _highlightAyah = selection.ayah;
+      });
+      _goToPage(selection.page);
+    }
   }
 
   Future<void> _showSurahIndex() async {
@@ -262,8 +278,8 @@ class _MushafPageState extends State<MushafPage> {
       fallback: fallback,
       isDark: isDark,
       zoom: (_fontSize / 21).clamp(0.8, 1.6).toDouble(),
-      highlightSurah: pageNumber == widget.initialPage ? widget.highlightSurah : null,
-      highlightAyah: pageNumber == widget.initialPage ? widget.highlightAyah : null,
+      highlightSurah: pageNumber == _currentPage ? _highlightSurah : null,
+      highlightAyah: pageNumber == _currentPage ? _highlightAyah : null,
       onAyahTap: (surah, number) {
         final ayah = _repository.ayahByReference(surah, number);
         if (ayah != null && mounted) {
