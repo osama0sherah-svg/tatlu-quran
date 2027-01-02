@@ -38,6 +38,7 @@ class _MushafPageState extends State<MushafPage> {
   double _fontSize = 21;
   int? _highlightSurah;
   int? _highlightAyah;
+  int? _highlightPage;
 
   int get _minPage => widget.minPage.clamp(1, _maxPage).toInt();
   int get _maxPage => widget.maxPage.clamp(1, MushafPage.totalPages).toInt();
@@ -51,6 +52,9 @@ class _MushafPageState extends State<MushafPage> {
     _fontSize = LastReadingStore.fontSize.clamp(16, 34).toDouble();
     _highlightSurah = widget.highlightSurah;
     _highlightAyah = widget.highlightAyah;
+    _highlightPage = widget.highlightSurah != null && widget.highlightAyah != null
+        ? _currentPage
+        : null;
     _controller = PageController(initialPage: _currentPage - _minPage);
     unawaited(LastReadingStore.savePage(_currentPage));
     _loading = _load();
@@ -102,9 +106,12 @@ class _MushafPageState extends State<MushafPage> {
     _controller.jumpToPage(safePage - _minPage);
     setState(() {
       _currentPage = safePage;
-      if (!preserveHighlight) {
+      if (preserveHighlight) {
+        _highlightPage = safePage;
+      } else {
         _highlightSurah = null;
         _highlightAyah = null;
+        _highlightPage = null;
       }
     });
     unawaited(LastReadingStore.savePage(safePage));
@@ -118,6 +125,9 @@ class _MushafPageState extends State<MushafPage> {
       setState(() {
         _highlightSurah = selection.surah;
         _highlightAyah = selection.ayah;
+        _highlightPage = selection.surah != null && selection.ayah != null
+            ? selection.page
+            : null;
       });
       _goToPage(selection.page, preserveHighlight: true);
     }
@@ -278,8 +288,8 @@ class _MushafPageState extends State<MushafPage> {
       fallback: fallback,
       isDark: isDark,
       zoom: (_fontSize / 21).clamp(0.8, 1.6).toDouble(),
-      highlightSurah: pageNumber == _currentPage ? _highlightSurah : null,
-      highlightAyah: pageNumber == _currentPage ? _highlightAyah : null,
+      highlightSurah: pageNumber == _highlightPage ? _highlightSurah : null,
+      highlightAyah: pageNumber == _highlightPage ? _highlightAyah : null,
       onAyahTap: (surah, number) {
         final ayah = _repository.ayahByReference(surah, number);
         if (ayah != null && mounted) {
@@ -345,9 +355,10 @@ class _MushafPageState extends State<MushafPage> {
               final page = index + _minPage;
               setState(() {
                 _currentPage = page;
-                if (page != widget.initialPage) {
+                if (page != _highlightPage) {
                   _highlightSurah = null;
                   _highlightAyah = null;
+                  _highlightPage = null;
                 }
               });
               unawaited(LastReadingStore.savePage(page));
