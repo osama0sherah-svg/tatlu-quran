@@ -58,8 +58,40 @@ class AudioDownloadStore {
   static const String _folderName = 'tatlu_audio';
 
   static final Map<String, Future<void>> _downloadQueues = {};
+  static Future<void> _indexQueue = Future<void>.value();
 
   static String _key(String reciterId, int surah) => '$reciterId:$surah';
+
+  static Future<T> _withKeyLock<T>(
+    String key,
+    Future<T> Function() action,
+  ) async {
+    final previous = _downloadQueues[key] ?? Future<void>.value();
+    final release = Completer<void>();
+    final queued = previous.then((_) => release.future);
+    _downloadQueues[key] = queued;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      release.complete();
+      if (identical(_downloadQueues[key], queued)) {
+        _downloadQueues.remove(key);
+      }
+    }
+  }
+
+  static Future<T> _withIndexLock<T>(Future<T> Function() action) async {
+    final previous = _indexQueue;
+    final release = Completer<void>();
+    _indexQueue = release.future;
+    await previous;
+    try {
+      return await action();
+    } finally {
+      release.complete();
+    }
+  }
 
   static Future<Directory> _directory() async {
     final root = await getApplicationDocumentsDirectory();
@@ -112,17 +144,19 @@ class AudioDownloadStore {
     return await fileFor(reciterId, surah) != null;
   }
 
-  static Future<List<DownloadedSurah>> list() async {
-    final entries = await _readIndex();
-    final result = entries.values.toList()
-      ..sort((a, b) {
-        final surahOrder = a.surah.compareTo(b.surah);
-        return surahOrder != 0
-            ? surahOrder
-            : a.reciterName.compareTo(b.reciterName);
-      });
-    await _writeIndex(entries);
-    return result;
+  static Future<List<DownloadedSurah>> list() {
+    return _withIndexLock(() async {
+      final entries = await _readIndex();
+      final result = entries.values.toList()
+        ..sort((a, b) {
+          final surahOrder = a.surah.compareTo(b.surah);
+          return surahOrder != 0
+              ? surahOrder
+              : a.reciterName.compareTo(b.reciterName);
+        });
+      await _writeIndex(entries);
+      return result;
+    });
   }
 
   static Future<DownloadedSurah> download({
@@ -131,23 +165,14 @@ class AudioDownloadStore {
     required String surahName,
   }) async {
     final key = _key(reciter.id, surah);
-    final previous = _downloadQueues[key] ?? Future<void>.value();
-    final release = Completer<void>();
-    final queued = previous.then((_) => release.future);
-    _downloadQueues[key] = queued;
-    await previous;
-    try {
-      return await _downloadUnlocked(
+    return _withKeyLock(
+      key,
+      () => _downloadUnlocked(
         reciter: reciter,
         surah: surah,
         surahName: surahName,
-      );
-    } finally {
-      release.complete();
-      if (identical(_downloadQueues[key], queued)) {
-        _downloadQueues.remove(key);
-      }
-    }
+      ),
+    );
   }
 
   static Future<DownloadedSurah> _downloadUnlocked({
@@ -228,18 +253,25 @@ class AudioDownloadStore {
       bytes: downloadedBytes,
     );
 
-    final entries = await _readIndex();
-    entries[_key(reciter.id, surah)] = entry;
-    await _writeIndex(entries);
+    await _withIndexLock(() async {
+      final entries = await _readIndex();
+      entries[_key(reciter.id, surah)] = entry;
+      await _writeIndex(entries);
+    });
     return entry;
   }
 
-  static Future<void> remove(DownloadedSurah entry) async {
-    final file = File(entry.path);
-    if (await file.exists()) await file.delete();
-    final entries = await _readIndex();
-    entries.remove(_key(entry.reciterId, entry.surah));
-    await _writeIndex(entries);
+  static Future<void> remove(DownloadedSurah entry) {
+    final key = _key(entry.reciterId, entry.surah);
+    return _withKeyLock(key, () async {
+      final file = File(entry.path);
+      if (await file.exists()) await file.delete();
+      await _withIndexLock(() async {
+        final entries = await _readIndex();
+        entries.remove(key);
+        await _writeIndex(entries);
+      });
+    });
   }
 
   static String formatBytes(int bytes) {
