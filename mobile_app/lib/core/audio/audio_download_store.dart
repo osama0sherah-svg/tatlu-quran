@@ -151,11 +151,15 @@ class AudioDownloadStore {
     );
   }
 
-  static Future<File?> fileFor(String reciterId, int surah) async {
-    final entry = (await _readIndex())[_key(reciterId, surah)];
-    if (entry == null) return null;
-    final file = File(entry.path);
-    return await file.exists() ? file : null;
+  static Future<File?> fileFor(String reciterId, int surah) {
+    // امنع فتح الملف أثناء حذفه أو استبداله بتنزيل جديد للسورة نفسها.
+    final key = _key(reciterId, surah);
+    return _withKeyLock(key, () async {
+      final entry = (await _readIndex())[key];
+      if (entry == null) return null;
+      final file = File(entry.path);
+      return await file.exists() ? file : null;
+    });
   }
 
   static Future<bool> isDownloaded(String reciterId, int surah) async {
