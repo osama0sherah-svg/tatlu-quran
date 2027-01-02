@@ -116,7 +116,7 @@ class _SavedTabPageState extends State<SavedTabPage> {
                       overflow: TextOverflow.ellipsis,
                       textDirection: TextDirection.rtl,
                     ),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafPage(initialPage: a.page, highlightSurah: a.surah, highlightAyah: a.number))),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafPage(initialPage: a.page, highlightSurah: a.surah, highlightAyah: a.number, rememberReadingPosition: false))),
                     trailing: IconButton(
                       tooltip: 'حذف من المفضلة',
                       icon: const Icon(Icons.delete_outline),
@@ -158,7 +158,7 @@ class _SavedTabPageState extends State<SavedTabPage> {
                   child: ListTile(
                     leading: const Icon(Icons.bookmark_rounded),
                     title: Text('صفحة $page'),
-                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafPage(initialPage: page))),
+                    onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => MushafPage(initialPage: page, rememberReadingPosition: false))),
                     trailing: IconButton(
                       tooltip: 'حذف العلامة',
                       icon: const Icon(Icons.delete_outline),
