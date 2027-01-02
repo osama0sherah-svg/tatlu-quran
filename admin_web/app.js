@@ -148,6 +148,11 @@ async function loadUsers() {
           "<option value='" + role + "'" + (user.role === role ? " selected" : "") + ">" +
           roleLabels[role] + "</option>").join("") + "</select>"
       : escapeHtml(roleLabels[user.role] || "مستخدم");
+    if (user.profile_only) {
+      return "<tr><td>" + escapeHtml(user.display_name || "بدون اسم") +
+        "</td><td>—</td><td>ملف مستخدم</td><td>—</td><td>" +
+        formatDate(user.created_at) + "</td><td>عرض أساسي فقط</td></tr>";
+    }
     return "<tr><td>" + escapeHtml(user.display_name || "بدون اسم") +
       "<br><small dir='ltr'>" + escapeHtml(user.email || "—") + "</small></td>" +
       "<td dir='ltr'>" + escapeHtml(user.id) + "</td><td>" +
