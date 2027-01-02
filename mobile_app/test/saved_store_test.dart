@@ -155,4 +155,60 @@ void main() {
     );
   });
 
+  test('favorite and note removals are retained in the sync ledger', () {
+    final ayah = SavedAyah(
+      surah: 2,
+      number: 255,
+      page: 42,
+      surahName: 'البقرة',
+      text: 'آية اختبار',
+    );
+    SavedStore.toggleFavorite(ayah);
+    SavedStore.removeFavorite(2, 255);
+    expect(
+      SavedStore.syncChanges
+          .singleWhere((item) => item.key == 'favorite:2:255')
+          .operation,
+      'delete',
+    );
+
+    SavedStore.addNote(title: 'تدبر', body: 'نص الملاحظة');
+    final noteId = SavedStore.notes.value.first.id;
+    SavedStore.removeNote(noteId);
+    expect(
+      SavedStore.syncChanges
+          .singleWhere((item) => item.key == 'note:$noteId')
+          .operation,
+      'delete',
+    );
+  });
+
+  test('deletion wins when two operations have the same timestamp', () {
+    final timestamp = DateTime.utc(2027, 1, 2, 12);
+    final addition = SavedItemChange(
+      itemType: 'bookmark',
+      itemKey: '500',
+      operation: 'upsert',
+      payload: const {'page': 500},
+      changedAt: timestamp,
+    );
+    final deletion = SavedItemChange(
+      itemType: 'bookmark',
+      itemKey: '500',
+      operation: 'delete',
+      payload: const {},
+      changedAt: timestamp,
+    );
+
+    SavedStore.mergeSyncChanges([addition, deletion]);
+
+    expect(SavedStore.bookmarks.value, isNot(contains(500)));
+    expect(
+      SavedStore.syncChanges
+          .singleWhere((item) => item.key == 'bookmark:500')
+          .operation,
+      'delete',
+    );
+  });
+
 }
