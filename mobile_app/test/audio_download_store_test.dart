@@ -42,6 +42,56 @@ void main() {
       );
     });
 
+
+    test('rejects a missing byte count', () {
+      expect(
+        () => DownloadedSurah.fromJson({
+          'reciterId': 'reciter-1',
+          'reciterName': 'قارئ',
+          'surah': 1,
+          'surahName': 'الفاتحة',
+          'path': '/tmp/audio.mp3',
+          'downloadedAt': timestamp,
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects an invalid download timestamp', () {
+      expect(
+        () => DownloadedSurah.fromJson({
+          'reciterId': 'reciter-1',
+          'reciterName': 'قارئ',
+          'surah': 1,
+          'surahName': 'الفاتحة',
+          'path': '/tmp/audio.mp3',
+          'downloadedAt': 'not-a-date',
+          'bytes': 100,
+        }),
+        throwsFormatException,
+      );
+    });
+
+    test('accepts the first and last surah numbers', () {
+      final base = <String, dynamic>{
+        'reciterId': 'reciter-1',
+        'reciterName': 'قارئ',
+        'surahName': 'سورة',
+        'path': '/tmp/audio.mp3',
+        'downloadedAt': timestamp,
+        'bytes': 0,
+      };
+
+      expect(
+        DownloadedSurah.fromJson({...base, 'surah': 1}).surah,
+        1,
+      );
+      expect(
+        DownloadedSurah.fromJson({...base, 'surah': 114}).surah,
+        114,
+      );
+    });
+
     test('rejects missing or invalid persisted fields', () {
       expect(
         () => DownloadedSurah.fromJson({
