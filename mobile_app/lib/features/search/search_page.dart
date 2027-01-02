@@ -4,7 +4,16 @@ import 'package:flutter/services.dart';
 import '../../core/quran/arabic_normalizer.dart';
 import '../../core/quran/quran_repository.dart';
 
-/// صفحة البحث. عند الضغط على نتيجة ترجع رقم الصفحة للشاشة التي فتحتها.
+/// نتيجة البحث التي تعيد موضع الآية بدقة إلى شاشة المصحف.
+class SearchSelection {
+  const SearchSelection({required this.page, this.surah, this.ayah});
+
+  final int page;
+  final int? surah;
+  final int? ayah;
+}
+
+/// صفحة البحث. تعيد الصفحة والآية المحددتين عند اختيار نتيجة.
 class SearchPage extends StatefulWidget {
   const SearchPage({
     super.key,
@@ -29,6 +38,7 @@ class _SearchPageState extends State<SearchPage> {
 
   final QuranRepository _repo = QuranRepository();
   final Map<int, String> _surahNames = {};
+  List<Ayah> _loadedAyahs = const [];
   final TextEditingController _controller = TextEditingController();
   late final Future<void> _loading;
 
@@ -54,6 +64,7 @@ class _SearchPageState extends State<SearchPage> {
 
   Future<void> _load() async {
     final ayahs = await (widget.ayahLoader ?? _repo.loadAyahs)();
+    _loadedAyahs = ayahs;
     final xml = await (widget.metadataLoader ??
         () => rootBundle.loadString(QuranRepository.metadataAssetPath))();
     for (final match in _surahTag.allMatches(xml)) {
@@ -230,13 +241,13 @@ class _SearchPageState extends State<SearchPage> {
             itemBuilder: (context, i) {
               if (i < _surahResults.length) {
                 final surah = _surahResults[i];
-                final ayahs = _repo.ayahsOfSurah(surah);
-                final page = ayahs.isEmpty ? 1 : ayahs.first.page;
+                final surahAyahs = _loadedAyahs.where((a) => a.surah == surah);
+                final page = surahAyahs.isEmpty ? 1 : surahAyahs.first.page;
                 return ListTile(
                   leading: const Icon(Icons.menu_book_outlined),
                   title: Text(_surahName(surah)),
                   subtitle: Text('بداية السورة - صفحة $page'),
-                  onTap: () => Navigator.pop(context, page),
+                  onTap: () => Navigator.pop(context, SearchSelection(page: page)),
                 );
               }
               final a = _results[i - _surahResults.length].ayah;
@@ -251,7 +262,10 @@ class _SearchPageState extends State<SearchPage> {
                 subtitle: Text(
                   '${_surahName(a.surah)} - الآية ${a.number} - صفحة ${a.page}',
                 ),
-                onTap: () => Navigator.pop(context, a.page),
+                onTap: () => Navigator.pop(
+                    context,
+                    SearchSelection(page: a.page, surah: a.surah, ayah: a.number),
+                  ),
               );
             },
           ),
