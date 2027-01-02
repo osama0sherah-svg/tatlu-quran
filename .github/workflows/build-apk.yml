@@ -66,11 +66,10 @@ jobs:
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           if [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_PUBLISHABLE_KEY" ]; then
-            flutter build apk --release --target-platform android-arm64 \
-              --dart-define=SUPABASE_URL="$SUPABASE_URL" \\
-              --dart-define=SUPABASE_PUBLISHABLE_KEY="$SUPABASE_PUBLISHABLE_KEY"
+            flutter build apk --release --target-platform android-arm64 --dart-define="SUPABASE_URL=$SUPABASE_URL" --dart-define="SUPABASE_PUBLISHABLE_KEY=$SUPABASE_PUBLISHABLE_KEY"
+
           else
-            echo "::warning::Supabase build secrets are not configured; update checking will be disabled in this APK."
+            echo "::warning::Supabase build secrets are not configured; cloud account and sync features will remain disabled in this APK."
             flutter build apk --release --target-platform android-arm64
           fi
 
