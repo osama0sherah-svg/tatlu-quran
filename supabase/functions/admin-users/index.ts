@@ -51,28 +51,47 @@ Deno.serve(async (req) => {
 
     if (action === "list") {
       const page = Math.max(1, Math.min(1000, Number(payload.page) || 1));
-      const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 100 });
+      if (["owner", "admin"].includes(callerRole)) {
+        const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 100 });
+        if (error) throw error;
+        const ids = data.users.map((u) => u.id);
+        const { data: profiles, error: profileError } = ids.length
+          ? await admin.from("profiles").select("id,display_name,created_at").in("id", ids)
+          : { data: [], error: null };
+        if (profileError) throw profileError;
+        const profileMap = new Map((profiles || []).map((p) => [p.id, p]));
+        const users = data.users.map((u) => {
+          const profile = profileMap.get(u.id);
+          return {
+            id: u.id,
+            email: u.email ?? "",
+            display_name: profile?.display_name ?? u.user_metadata?.full_name ?? "",
+            created_at: u.created_at,
+            last_sign_in_at: u.last_sign_in_at ?? null,
+            role: u.app_metadata?.role ?? "user",
+            banned_until: u.banned_until ?? null,
+            email_confirmed: Boolean(u.email_confirmed_at),
+          };
+        });
+        return respond({ users, page, has_more: data.users.length === 100 });
+      }
+
+      // app_manager/support may read basic profiles only, never Auth emails,
+      // account status, sign-in metadata, or administrator role assignments.
+      const from = (page - 1) * 100;
+      const { data: profiles, error } = await admin
+        .from("profiles")
+        .select("id,display_name,created_at")
+        .order("created_at", { ascending: false })
+        .range(from, from + 99);
       if (error) throw error;
-      const ids = data.users.map((u) => u.id);
-      const { data: profiles, error: profileError } = ids.length
-        ? await admin.from("profiles").select("id,display_name,created_at").in("id", ids)
-        : { data: [], error: null };
-      if (profileError) throw profileError;
-      const profileMap = new Map((profiles || []).map((p) => [p.id, p]));
-      const users = data.users.map((u) => {
-        const profile = profileMap.get(u.id);
-        return {
-          id: u.id,
-          email: u.email ?? "",
-          display_name: profile?.display_name ?? u.user_metadata?.full_name ?? "",
-          created_at: u.created_at,
-          last_sign_in_at: u.last_sign_in_at ?? null,
-          role: u.app_metadata?.role ?? "user",
-          banned_until: u.banned_until ?? null,
-          email_confirmed: Boolean(u.email_confirmed_at),
-        };
-      });
-      return respond({ users, page, has_more: data.users.length === 100 });
+      const users = (profiles || []).map((profile) => ({
+        id: profile.id,
+        display_name: profile.display_name ?? "",
+        created_at: profile.created_at,
+        profile_only: true,
+      }));
+      return respond({ users, page, has_more: users.length === 100 });
     }
 
     if (!["owner", "admin"].includes(callerRole)) {
