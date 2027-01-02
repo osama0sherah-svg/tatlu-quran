@@ -20,7 +20,7 @@ class CloudSyncResult {
   final int page;
 }
 
-/// مزامنة دمجية: تجمع المحفوظات من هذا الجهاز والحساب دون حذف بيانات جهاز آخر.
+/// Offline-first synchronization backed by a durable per-item change ledger.
 class CloudSyncService {
   CloudSyncService._();
 
@@ -30,56 +30,110 @@ class CloudSyncService {
     if (user == null) throw StateError('سجّل الدخول أولًا.');
     final userId = user.id;
 
+    // Preserve legacy cloud rows during the one-time transition to the ledger.
     final remoteBookmarks = await client
         .from('bookmarks')
         .select('page')
         .eq('user_id', userId);
-
     final remoteFavorites = await client
         .from('favorites')
         .select('surah,ayah,page,surah_name,text')
         .eq('user_id', userId);
-
     final remoteNotes = await client
         .from('notes')
         .select('local_id,title,body,surah,ayah,updated_at')
         .eq('user_id', userId);
 
-    final cloudBookmarkPages = remoteBookmarks
-        .map<int>((row) => (row['page'] as num).toInt())
-        .toList();
+    final remoteLedgerRows = await client
+        .from('saved_item_changes')
+        .select('item_type,item_key,operation,payload,changed_at')
+        .eq('user_id', userId);
 
-    final cloudFavoriteItems = remoteFavorites.map<SavedAyah>((row) {
-      return SavedAyah(
+    final remoteChanges = <SavedItemChange>[
+      for (final row in remoteLedgerRows)
+        SavedItemChange(
+          itemType: row['item_type'] as String,
+          itemKey: row['item_key'] as String,
+          operation: row['operation'] as String,
+          payload: Map<String, dynamic>.from(row['payload'] as Map),
+          changedAt: DateTime.parse(row['changed_at'].toString()).toUtc(),
+        ),
+    ];
+
+    // Legacy rows are treated as baseline state, not newer edits. A durable
+    // tombstone from a previous sync therefore always defeats stale legacy data.
+    final baseline = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+    for (final row in remoteBookmarks) {
+      final page = (row['page'] as num).toInt();
+      remoteChanges.add(SavedItemChange(
+        itemType: 'bookmark',
+        itemKey: '$page',
+        operation: 'upsert',
+        payload: {'page': page},
+        changedAt: baseline,
+      ));
+    }
+    for (final row in remoteFavorites) {
+      final ayah = SavedAyah(
         surah: (row['surah'] as num).toInt(),
         number: (row['ayah'] as num).toInt(),
         page: (row['page'] as num).toInt(),
         surahName: row['surah_name'] as String? ?? '',
         text: row['text'] as String? ?? '',
       );
-    }).toList();
-
-    final cloudNoteItems = <AyahNote>[];
+      remoteChanges.add(SavedItemChange(
+        itemType: 'favorite',
+        itemKey: '${ayah.surah}:${ayah.number}',
+        operation: 'upsert',
+        payload: ayah.toJson(),
+        changedAt: baseline,
+      ));
+    }
     for (final row in remoteNotes) {
       final localId = int.tryParse(row['local_id']?.toString() ?? '');
       if (localId == null) continue;
-      cloudNoteItems.add(AyahNote(
+      final updatedAt = DateTime.tryParse(row['updated_at']?.toString() ?? '') ??
+          baseline;
+      final note = AyahNote(
         id: localId,
         title: row['title'] as String? ?? '',
         body: row['body'] as String? ?? '',
-        updatedAt: DateTime.tryParse(row['updated_at']?.toString() ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0),
+        updatedAt: updatedAt,
         surah: row['surah'] is num ? (row['surah'] as num).toInt() : null,
         number: row['ayah'] is num ? (row['ayah'] as num).toInt() : null,
+      );
+      remoteChanges.add(SavedItemChange(
+        itemType: 'note',
+        itemKey: '$localId',
+        operation: 'upsert',
+        payload: note.toJson(),
+        changedAt: updatedAt.toUtc(),
       ));
     }
 
-    SavedStore.mergeCloudData(
-      cloudBookmarks: cloudBookmarkPages,
-      cloudFavorites: cloudFavoriteItems,
-      cloudNotes: cloudNoteItems,
-    );
+    SavedStore.ensureInitialSyncChanges();
+    SavedStore.mergeSyncChanges(remoteChanges);
 
+    // Persist every latest operation, including deletions, before updating the
+    // legacy materialized tables. Tombstones are never removed by this client.
+    final ledgerRows = SavedStore.syncChanges.map((change) => {
+          'user_id': userId,
+          'item_type': change.itemType,
+          'item_key': change.itemKey,
+          'operation': change.operation,
+          'payload': change.payload,
+          'changed_at': change.changedAt.toUtc().toIso8601String(),
+        }).toList();
+    if (ledgerRows.isNotEmpty) {
+      await client.from('saved_item_changes').upsert(
+            ledgerRows,
+            onConflict: 'user_id,item_type,item_key',
+          );
+    }
+
+    // Keep the existing tables as active-item materialized views for older
+    // app versions and the admin dashboard. The ledger remains authoritative.
+    await client.from('bookmarks').delete().eq('user_id', userId);
     final bookmarkRows = SavedStore.bookmarks.value
         .map((page) => {'user_id': userId, 'page': page})
         .toList();
@@ -90,6 +144,7 @@ class CloudSyncService {
           );
     }
 
+    await client.from('favorites').delete().eq('user_id', userId);
     final favoriteRows = SavedStore.favorites.value
         .map((ayah) => {
               'user_id': userId,
@@ -107,6 +162,7 @@ class CloudSyncService {
           );
     }
 
+    await client.from('notes').delete().eq('user_id', userId);
     final noteRows = SavedStore.notes.value
         .map((note) => {
               'user_id': userId,
